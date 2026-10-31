@@ -29,7 +29,6 @@ public class TokenGenerator {
             }
             return sb.toString();
         } catch (NoSuchAlgorithmException e) {
-            // SHA-256 is guaranteed present on every JVM; this is unreachable.
             throw new IllegalStateException("SHA-256 algorithm not available", e);
         }
     }

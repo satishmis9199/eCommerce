@@ -33,50 +33,37 @@ public class AdminOrderService {
 
     @Transactional
     public String updateStatus(CustomUserDetail userDetail, OrderUpdatRequestDTO orderUpdatRequestDTO) {
-
         log.info("Updating order status. Order Number : {}", orderUpdatRequestDTO.getOrderId());
-
         String tenantId = TenantContext.getTenantId();
-
         if (tenantId == null) {
             throw new VendorRequestException(HttpStatus.NOT_FOUND,"Invalid Tenant Id.");
         }
-
         if (userDetail == null || userDetail.getRole() != Roles.ADMIN) {
             throw new UsernameNotFoundException("Unauthorized Access.");
         }
-
         Vendor vendor = vendorRepository.findByTenantId(tenantId)
                 .orElseThrow(() -> {
                     return new vendorNotFoundException("Vendor does not exist.");
                 });
-
         Order order = orderRepository.findByTenantIdAndOrderNumber(
                 tenantId,
                 orderUpdatRequestDTO.getOrderId());
-
         if (order == null) {
             throw new OrderNotFoundException("Order does not exist.");
         }
-
         OrderStatus previousStatus = order.getOrderStatus();
         OrderStatus newStatus = OrderStatus.valueOf(orderUpdatRequestDTO.getStatus().toUpperCase());
         if (previousStatus == newStatus) {
             throw new OrderNotFoundException("Order is already in " + previousStatus + " status.");
         }
-
-
         if (newStatus.getSequence() <= previousStatus.getSequence()) {
             throw new OrderNotFoundException(
                     "Order cannot move back from "
                             + previousStatus + " to " + newStatus
             );
         }
-
         order.setUpdatedAt(LocalDateTime.now());
         order.setOrderStatus(newStatus);
-
-
         OrderTracking orderTracking = OrderTracking.builder()
                 .tenantId(tenantId)
                 .vendorId(vendor.getId())
@@ -88,10 +75,8 @@ public class AdminOrderService {
                 .changedBy(userDetail.getId())
                 .changedByType(userDetail.getRole().name())
                 .build();
-
         orderRepository.save(order);
         orderTrackingrepository.save(orderTracking);
-
         if (newStatus == OrderStatus.DELIVERED) {
 
             eventPublisher.publishEvent(

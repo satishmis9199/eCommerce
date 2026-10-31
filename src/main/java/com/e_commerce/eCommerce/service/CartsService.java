@@ -72,13 +72,13 @@ public class CartsService {
                 .orElseThrow(() ->
                         new RuntimeException("Vendor Does Not Exist"));
 
-        ReentrantLock lock = cartLockManager.getLock(
+        ReentrantLock lock1 = cartLockManager.getLock(
                 tenantId,
                 vendor.getId(),
                 user.getId()
         );
 
-        lock.lock();
+        lock1.lock();
 
         try {
 
@@ -90,8 +90,9 @@ public class CartsService {
             );
 
         } finally {
+            logger.info("Releasing a Lock From Cart");
 
-            lock.unlock();
+            lock1.unlock();
         }
     }
 

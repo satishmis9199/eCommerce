@@ -34,7 +34,7 @@ public class FeatureAccessAspect {
             ProceedingJoinPoint joinPoint,
             RequiresFeature requiresFeature
     ) throws Throwable {
-
+        log.info("Feature check for "+requiresFeature.value());
         String featureCode = requiresFeature.value();
         String tenantId = TenantContext.getTenantId();
         if (tenantId == null || tenantId.isBlank()) {
@@ -70,7 +70,6 @@ public class FeatureAccessAspect {
     }
 
     @Around("@annotation(auditLogs)")
-//    @Around("execution(* com.e_commerce.eCommerce.controller..*(..))")
     public Object createAuditLogData(ProceedingJoinPoint proceedingJoinPoint, AuditLogs auditLogs) {
         try {
             Long userId = 0L;

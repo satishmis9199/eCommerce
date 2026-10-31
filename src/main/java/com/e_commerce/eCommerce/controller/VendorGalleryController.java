@@ -1,5 +1,6 @@
 package com.e_commerce.eCommerce.controller;
 
+import com.e_commerce.eCommerce.CustomAnnotation.RequiresFeature;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.ApiResponse;
 
@@ -28,21 +29,22 @@ import java.util.List;
 @RestController
 @RequestMapping("/vendor/s11/v1/gallery")
 @RequiredArgsConstructor
+
 public class VendorGalleryController {
 
     private final GalleryService service;
-
+    @RequiresFeature("MEDIA_GALLERY")
     @GetMapping
     public ApiResponse<List<GalleryResponseDto>> list() {
         return new ApiResponse<>(true, "Gallery fetched successfully", service.listForVendor(tenant()));
     }
-
+    @RequiresFeature("MEDIA_GALLERY")
     @PostMapping
     public ApiResponse<GalleryResponseDto> create(@Valid @RequestBody GalleryRequestDto dto,
                                                   @AuthenticationPrincipal CustomUserDetail user) {
         return new ApiResponse<>(true, "Media added successfully", service.create(tenant(), vendorId(user), dto));
     }
-
+    @RequiresFeature("MEDIA_GALLERY")
     @PutMapping("/{id}")
     public ApiResponse<GalleryResponseDto> update(@PathVariable Long id,
                                                   @Valid @RequestBody GalleryRequestDto dto) {
@@ -54,13 +56,13 @@ public class VendorGalleryController {
         service.setActive(tenant(), dto.getId(), dto.getActive());
         return new ApiResponse<>(true, "Status updated", null);
     }
-
+    @RequiresFeature("MEDIA_GALLERY")
     @PatchMapping("/reorder")
     public ApiResponse<Void> reorder(@Valid @RequestBody GalleryReorderDto dto) {
         service.reorder(tenant(), dto.getOrderedIds());
         return new ApiResponse<>(true, "Order saved", null);
     }
-
+    @RequiresFeature("MEDIA_GALLERY")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         service.delete(tenant(), id);

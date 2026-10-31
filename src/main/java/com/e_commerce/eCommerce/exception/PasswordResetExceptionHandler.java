@@ -2,6 +2,7 @@ package com.e_commerce.eCommerce.exception;
 
 
 import com.e_commerce.eCommerce.dto.ApiResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -12,7 +13,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 import java.util.stream.Collectors;
 
-
+@Slf4j
 @RestControllerAdvice
 public class PasswordResetExceptionHandler {
 
@@ -164,19 +165,10 @@ public class PasswordResetExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ModelAndView handleAccessDenied(
             AccessDeniedException ex) {
-
-        ModelAndView modelAndView =
-                new ModelAndView("Access-denied");
-
-        modelAndView.addObject(
-                "message",
-                ex.getMessage()
-        );
-
-        modelAndView.setStatus(
-                org.springframework.http.HttpStatus.FORBIDDEN
-        );
-
+        ModelAndView  modelAndView=new ModelAndView("Access-denied");
+        log.info("Error message {}",ex.getMessage());
+        modelAndView.addObject("message",ex.getMessage());
+        modelAndView.setStatus(HttpStatus.UNAUTHORIZED);
         return modelAndView;
     }
 

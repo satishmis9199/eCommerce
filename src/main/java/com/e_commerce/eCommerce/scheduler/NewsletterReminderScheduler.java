@@ -10,6 +10,7 @@ import com.e_commerce.eCommerce.repository.VendorRepository;
 import com.e_commerce.eCommerce.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 @Slf4j
 @Component
+@Profile("prod")
 @RequiredArgsConstructor
 public class NewsletterReminderScheduler {
 
