@@ -108,6 +108,7 @@ public class SecurityConfig {
                                 "/api.js",
                                 "/script.js",
                                 "/api/vendor/v1/login",
+                                "/dual-auth-error.html",
 
                                 "/js/**",
                                 "/ai",
