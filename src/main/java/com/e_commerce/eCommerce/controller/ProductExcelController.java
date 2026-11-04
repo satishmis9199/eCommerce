@@ -26,7 +26,7 @@ public class ProductExcelController {
     private static final String[] ALLOWED_EXTENSIONS = {".xlsx"};
 
     private final ProductExcelService productExcelService;
-    @GetMapping("/template")
+    @GetMapping(value="/template",produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @RequiresFeature("BULK_PRODUCT_UPLOAD")
     public ResponseEntity<ByteArrayResource> downloadTemplate(
             @AuthenticationPrincipal CustomUserDetail userDetail) throws Exception {

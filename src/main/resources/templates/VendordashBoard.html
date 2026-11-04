@@ -771,6 +771,7 @@
             <p class="menu-label">Account</p>
             <ul>
                 <li data-page="mediaGallery"><a href="#"><i class="fa-solid fa-photo-film"></i><span>Media Gallery</span></a></li>
+                <li data-page="reportAudit"><a href="#"><i class="fa-solid fa-file-shield"></i><span>Report Audit</span></a></li>
                 <li data-page="shopHistory"><a href="#"><i class="fa-solid fa-clock-rotate-left"></i><span>Shop History</span></a></li>
                 <li data-page="settings"><a href="#" onclick="switchPage('settings')"><i
                         class="fa-solid fa-gear"></i><span>Settings</span></a></li>
@@ -1849,6 +1850,63 @@
                         </select>
                     </div>
                     <div class="mg-grid" id="mgGrid"></div>
+                </div>
+            </section>
+
+            <!-- ================= REPORT AUDIT (who downloaded which report) ================= -->
+            <section class="page-section" id="page-reportAudit">
+                <div class="section-header fade-up">
+                    <div>
+                        <div class="breadcrumb"><span>Home</span><i class="fa-solid fa-chevron-right"></i><span>Report Audit</span></div>
+                        <h1>Report Audit</h1>
+                        <p>See who downloaded which report (sales report, product template, etc.) and when.</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="secondary-btn" id="raRefreshBtn" onclick="loadReportAudit()"><i class="fa-solid fa-rotate"></i>Refresh</button>
+                    </div>
+                </div>
+
+                <div class="table-card fade-up fade-up-1">
+                    <div class="card-header">
+                        <div><h2>Download Log</h2><p id="raCount">Loading...</p></div>
+                    </div>
+                    <div class="table-actions">
+                        <input type="text" id="raSearch" placeholder="Search user or activity (this page)..." oninput="renderReportAudit()">
+                        <select id="raFormatFilter" onchange="renderReportAudit()">
+                            <option value="all">All Formats</option>
+                            <option value="excel">Excel</option>
+                            <option value="pdf">PDF</option>
+                            <option value="csv">CSV</option>
+                        </select>
+                        <select id="raSort" onchange="loadReportAudit(0)">
+                            <option value="desc">Newest first</option>
+                            <option value="asc">Oldest first</option>
+                        </select>
+                        <select id="raSize" onchange="loadReportAudit(0)">
+                            <option value="10">10 / page</option>
+                            <option value="20">20 / page</option>
+                            <option value="50">50 / page</option>
+                        </select>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th style="width:60px;">#</th>
+                                <th>Downloaded By</th>
+                                <th>Activity</th>
+                                <th>Format</th>
+                                <th>Date &amp; Time</th>
+                            </tr>
+                            </thead>
+                            <tbody id="raBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="review-pagination">
+                        <button type="button" class="secondary-btn" id="raPrevBtn" onclick="changeReportAuditPage(-1)"><i class="fa-solid fa-chevron-left"></i>Prev</button>
+                        <span id="raPageInfo">Page 1 of 1</span>
+                        <button type="button" class="secondary-btn" id="raNextBtn" onclick="changeReportAuditPage(1)">Next<i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
                 </div>
             </section>
 
@@ -7186,6 +7244,10 @@ if (page === 'sponsoredAds') {
         loadMediaGallery();
     }
 
+    if (page === 'reportAudit') {
+        loadReportAudit(0);
+    }
+
     if (page === 'shopHistory') {
         loadShopHistory();
     }
@@ -9397,6 +9459,151 @@ function renderProducts(list = productList) {
           <td>${escapeHtml(formatDateTime(r.changedAt))}</td>
           <td>${r._closedFor ? escapeHtml(r._closedFor) : '-'}</td>
         </tr>`).join('');
+    }
+
+    /* ============================================================
+       REPORT AUDIT  (who downloaded which report)
+       GET REPORT_AUDIT_API?page=0&size=10&sortBy=desc
+       -> { success, message, data: <Spring Page<ReportDownloadAuditDTO>> }
+       row = { actionBy, message, createdAt, fileFormat }
+       NOTE: backend param is named "sortBy" but carries the direction (asc | desc).
+    ============================================================ */
+    // TODO: set this to the exact @GetMapping path of getReportAuditData()
+    const REPORT_AUDIT_API = '/vendor/v1/reports/audit';
+
+    let reportAuditRows = [];
+    let reportAuditPage = 0;
+    let reportAuditTotalPages = 1;
+    let reportAuditTotal = 0;
+    let reportAuditBusy = false;
+
+    const RA_FORMATS = {
+      excel: { label: 'Excel', icon: 'fa-file-excel', bg: 'var(--green-soft)', fg: 'var(--green)' },
+      xlsx:  { label: 'Excel', icon: 'fa-file-excel', bg: 'var(--green-soft)', fg: 'var(--green)' },
+      pdf:   { label: 'PDF',   icon: 'fa-file-pdf',   bg: 'var(--red-soft)',   fg: 'var(--red)' },
+      csv:   { label: 'CSV',   icon: 'fa-file-csv',   bg: 'var(--blue-soft)',  fg: 'var(--blue)' }
+    };
+
+    function raFormat(f) {
+      const key = String(f || '').toLowerCase();
+      return RA_FORMATS[key] || { label: f || '-', icon: 'fa-file', bg: 'var(--bg-input)', fg: 'var(--text-muted)' };
+    }
+
+    function raMsgRow(text, color) {
+      return `<tr><td colspan="5" style="text-align:center;padding:30px;color:${color || 'var(--text-muted)'};">${escapeHtml(text)}</td></tr>`;
+    }
+
+    async function loadReportAudit(page) {
+      if (reportAuditBusy) return;
+      if (typeof page === 'number') reportAuditPage = Math.max(0, page);
+
+      const size = document.getElementById('raSize').value || '10';
+      const sortBy = document.getElementById('raSort').value || 'desc';
+      const body = document.getElementById('raBody');
+      const refreshBtn = document.getElementById('raRefreshBtn');
+
+      reportAuditBusy = true;
+      refreshBtn.disabled = true;
+      body.innerHTML = raMsgRow('Loading...');
+
+      try {
+        const params = new URLSearchParams({ page: reportAuditPage, size: size, sortBy: sortBy });
+        const res = await fetch(`${REPORT_AUDIT_API}?${params.toString()}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        });
+
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Your session has expired or you do not have access. Please log in again.');
+        }
+        const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+        if (!ct.includes('application/json')) {
+          throw new Error('Unexpected response from server. Please log in again.');
+        }
+
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Unable to load report audit.');
+        }
+
+        const pg = result.data || {};
+        reportAuditRows       = Array.isArray(pg.content) ? pg.content : [];
+        reportAuditTotal      = Number.isFinite(pg.totalElements) ? pg.totalElements : reportAuditRows.length;
+        reportAuditTotalPages = Math.max(1, pg.totalPages || 1);
+        if (Number.isFinite(pg.number)) reportAuditPage = pg.number;
+
+        renderReportAudit();
+      } catch (err) {
+        console.error('Report audit error:', err);
+        reportAuditRows = [];
+        body.innerHTML = raMsgRow(err.message || 'Something went wrong while loading report audit.', 'var(--red)');
+        document.getElementById('raCount').textContent = 'Failed to load';
+        showToast('error', 'Report Audit', err.message || 'Something went wrong while loading report audit.');
+      } finally {
+        reportAuditBusy = false;
+        refreshBtn.disabled = false;
+        updateReportAuditPager();
+      }
+    }
+
+    function renderReportAudit() {
+      const body = document.getElementById('raBody');
+      const q = (document.getElementById('raSearch').value || '').trim().toLowerCase();
+      const fmt = document.getElementById('raFormatFilter').value;
+      const size = parseInt(document.getElementById('raSize').value, 10) || 10;
+
+      const rows = reportAuditRows.filter(r => {
+        if (fmt !== 'all') {
+          const k = String(r.fileFormat || '').toLowerCase();
+          const norm = (k === 'xlsx') ? 'excel' : k;
+          if (norm !== fmt) return false;
+        }
+        if (!q) return true;
+        return String(r.actionBy || '').toLowerCase().includes(q) ||
+               String(r.message || '').toLowerCase().includes(q);
+      });
+
+      const filtered = !!q || fmt !== 'all';
+      document.getElementById('raCount').textContent = filtered
+        ? `${rows.length} of ${reportAuditRows.length} on this page \u00b7 ${reportAuditTotal} total`
+        : `${reportAuditTotal} download record(s)`;
+
+      if (!rows.length) {
+        body.innerHTML = raMsgRow(reportAuditTotal === 0 ? 'No reports have been downloaded yet.' : 'No matching records on this page.');
+        return;
+      }
+
+      const startNo = reportAuditPage * size;
+      body.innerHTML = rows.map((r, i) => {
+        const f = raFormat(r.fileFormat);
+        const who = r.actionBy || 'Unknown';
+        return `
+        <tr>
+          <td>${startNo + i + 1}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;">${escapeHtml(who.trim().charAt(0).toUpperCase() || '?')}</span>
+              <span style="font-weight:600;color:var(--text-primary);">${escapeHtml(who)}</span>
+            </div>
+          </td>
+          <td>${escapeHtml(r.message || '-')}</td>
+          <td><span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:11.5px;font-weight:600;background:${f.bg};color:${f.fg};"><i class="fa-solid ${f.icon}"></i>${escapeHtml(f.label)}</span></td>
+          <td>${escapeHtml(formatDateTime(r.createdAt))}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function updateReportAuditPager() {
+      document.getElementById('raPageInfo').textContent = `Page ${reportAuditPage + 1} of ${reportAuditTotalPages}`;
+      document.getElementById('raPrevBtn').disabled = reportAuditBusy || reportAuditPage <= 0;
+      document.getElementById('raNextBtn').disabled = reportAuditBusy || reportAuditPage >= reportAuditTotalPages - 1;
+    }
+
+    function changeReportAuditPage(delta) {
+      const next = reportAuditPage + delta;
+      if (next < 0 || next >= reportAuditTotalPages) return;
+      loadReportAudit(next);
     }
 
     window.addEventListener('load', () => {

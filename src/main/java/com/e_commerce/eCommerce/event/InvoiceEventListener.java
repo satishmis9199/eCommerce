@@ -1,5 +1,6 @@
 package com.e_commerce.eCommerce.event;
 
+import com.e_commerce.eCommerce.ServiceImplementataion.ReportAudit;
 import com.e_commerce.eCommerce.service.PdfInvoiceService;
 import com.e_commerce.eCommerce.service.ProductSalesAsyncService;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ public class InvoiceEventListener {
 
     private final PdfInvoiceService pdfInvoiceService;
     private final ProductSalesAsyncService productSalesAsyncService;
+    private final ReportAudit reportAudit;
 
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
@@ -40,5 +42,9 @@ public class InvoiceEventListener {
 
 
     }
+
+
+
+
 
 }

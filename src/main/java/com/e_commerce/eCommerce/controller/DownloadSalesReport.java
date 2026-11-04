@@ -4,16 +4,22 @@ import com.e_commerce.eCommerce.CustomAnnotation.RequiresFeature;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.SalesReportProjection;
 import com.e_commerce.eCommerce.entity.Vendor;
+import com.e_commerce.eCommerce.enums.ReportType;
+import com.e_commerce.eCommerce.event.ReportAuditEvenets;
 import com.e_commerce.eCommerce.repository.OrderItemRepository;
 import com.e_commerce.eCommerce.repository.VendorRepository;
+import com.e_commerce.eCommerce.service.CustomUserDetail;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.ByteArrayOutputStream;
@@ -33,10 +39,14 @@ public class DownloadSalesReport {
 
     private final OrderItemRepository orderItemRepository;
     private final VendorRepository vendorRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    @Value("${report.file-name-excel}")
+    private String excelName;
 
     @RequiresFeature("ORDER_EXPORT")
-    @GetMapping("/sales")
+    @GetMapping(value = "/sales",produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     public ResponseEntity<byte[]> downloadSalesReport(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate startDate,
@@ -104,11 +114,13 @@ public class DownloadSalesReport {
                 );
 
         String fileName =
-                vendor.getBussinessName()+"_Sales_Report_"
+                vendor.getBussinessName()+"_"+excelName+"_Sales_Report_"
                         + actualStartDate
                         + "_to_"
                         + actualEndDate
                         + ".xlsx";
+        ReportAuditEvenets reportAuditEvenet=new ReportAuditEvenets(tenantId,userDetail.getId(), ReportType.SALES_REPORT,"excel");
+        eventPublisher.publishEvent(reportAuditEvenet);
         return ResponseEntity.ok()
                 .contentType(
                         MediaType.parseMediaType(

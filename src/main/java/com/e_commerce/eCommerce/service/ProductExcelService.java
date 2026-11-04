@@ -4,6 +4,8 @@ import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.RowError;
 import com.e_commerce.eCommerce.dto.UploadResult;
 import com.e_commerce.eCommerce.entity.*;
+import com.e_commerce.eCommerce.enums.ReportType;
+import com.e_commerce.eCommerce.event.ReportAuditEvenet;
 import com.e_commerce.eCommerce.repository.CategoryRepository;
 import com.e_commerce.eCommerce.repository.ProductRepository;
 import com.e_commerce.eCommerce.repository.VendorRepository;
@@ -17,6 +19,7 @@ import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFDataValidationHelper;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -61,7 +64,8 @@ public class ProductExcelService {
 
     private final DataFormatter formatter = new DataFormatter();
     private final VendorRepository vendorRepository;
-
+    private final ApplicationEventPublisher eventPublisher;
+@Transactional
     public byte[] generateTemplate(User user) throws Exception {
 
         Vendor vendor = vendorRepository.findByTenantIdAndId(
@@ -80,6 +84,9 @@ public class ProductExcelService {
 
             workbook.setActiveSheet(0);
             workbook.write(out);
+            ReportAuditEvenet reportAuditEvenet=new ReportAuditEvenet(TenantContext.getTenantId(),user.getId(), ReportType.TEMPLATE,"excel");
+            eventPublisher.publishEvent(reportAuditEvenet);
+
             return out.toByteArray();
         }
     }
