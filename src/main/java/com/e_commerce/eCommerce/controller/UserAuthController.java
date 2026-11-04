@@ -10,6 +10,7 @@ import com.e_commerce.eCommerce.dto.request.NotificationPreferencesRequestDto;
 import com.e_commerce.eCommerce.dto.request.UserProfileUpdateRequest;
 import com.e_commerce.eCommerce.dto.response.NotificationPreferencesDTO;
 import com.e_commerce.eCommerce.dto.response.UserProfileUpdateResponse;
+import com.e_commerce.eCommerce.entity.PreAuthToken;
 import com.e_commerce.eCommerce.entity.Roles;
 import com.e_commerce.eCommerce.entity.User;
 import com.e_commerce.eCommerce.enums.NotificationType;
@@ -18,6 +19,7 @@ import com.e_commerce.eCommerce.repository.UserRepos;
 import com.e_commerce.eCommerce.repository.VendorRepository;
 import com.e_commerce.eCommerce.service.CustomUserDetail;
 import com.e_commerce.eCommerce.service.NotificationService;
+import com.e_commerce.eCommerce.service.PreAuthTokenService;
 import com.e_commerce.eCommerce.service.UserAuthService;
 import com.sun.nio.sctp.NotificationHandler;
 import jakarta.servlet.http.Cookie;
@@ -64,6 +66,7 @@ public class UserAuthController {
     private final UserRepos userRepository;
     private final VendorRepository vendorRepository;
     private final JwtUtil jwtUtil;
+    private final PreAuthTokenService preAuthTokenService;
 
 
     @PostMapping("/u1/v1/auth/login")
@@ -106,6 +109,7 @@ public class UserAuthController {
                     )
             );
 
+
             CustomUserDetail customUser =
                     (CustomUserDetail) authentication.getPrincipal();
 
@@ -124,8 +128,6 @@ public class UserAuthController {
                                 "message", "User not found."
                         ));
             }
-
-            // Account Locked
             if (Boolean.TRUE.equals(user.getAccountLocked())) {
                 return ResponseEntity.status(HttpStatus.LOCKED)
                         .body(Map.of(
@@ -141,7 +143,30 @@ public class UserAuthController {
                                 "message", "Your account is inactive."
                         ));
             }
+            if(!user.getDualAuthentication()){
+                String tempToken=preAuthTokenService.generateToken(user.getId(),tenantId);
+                Cookie preAuthCookie =
+                        new Cookie("preAuthToken", tempToken);
 
+                preAuthCookie.setHttpOnly(true);
+                preAuthCookie.setSecure(true); // Local HTTP development
+                preAuthCookie.setPath("/api/dual-verification");
+                preAuthCookie.setMaxAge(300);
+
+                response.addCookie(preAuthCookie);
+
+
+                return ResponseEntity.ok(
+                        Map.of(
+                                "success", true,
+                                "requiresSecondFactor", true,
+                                "redirectUrl", "/api/dual-verification",
+                                "message", "Please complete second-level authentication."
+                        )
+                );
+
+
+            }
             user.setLastLoginIp(getClientIp(request));
             user.setLastLoginDevice(request.getHeader("User-Agent"));
             user.setLastLoginTime(LocalDateTime.now());
@@ -413,5 +438,72 @@ public class UserAuthController {
         );
     }
 
+    @PostMapping("/dual-verification/2fa/verify")
+    public ResponseEntity<?> dualAuthenticateUser(
+            @RequestBody Map<String, String> request,
+            @CookieValue(name = "preAuthToken", required = false) String preAuthToken,
+            HttpServletResponse response
+    ) {
+        String otp = request.get("otp");
+        String tenantId=TenantContext.getTenantId();
+
+        if (otp == null || otp.isBlank()) {
+            return ResponseEntity.badRequest().body(
+                    Map.of(
+                            "success", false,
+                            "message", "OTP is required."
+                    )
+            );
+        }
+
+        if (preAuthToken == null || preAuthToken.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                    Map.of(
+                            "success", false,
+                            "message", "Authentication session expired."
+                    )
+            );
+        }
+        PreAuthToken session = preAuthTokenService.validateToken(
+                preAuthToken,
+                TenantContext.getTenantId()
+        );
+
+        Long userId = session.getUserId();
+        User user=userRepository.findByTenantIdAndId(tenantId,userId);
+        String token = jwtUtil.generateToken(
+                user.getId(),
+                user.getEmail(),
+                user.getRole().name()
+        );
+        Cookie cookie = new Cookie("token", token);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(false); // true in production HTTPS
+        cookie.setPath("/");
+        cookie.setMaxAge(60 * 60);
+
+        response.addCookie(cookie);
+        CustomUserDetail userDetail = new CustomUserDetail(user);
+
+        eventPublisher.publishEvent(
+                VendorNotificationEvent.builder()
+                        .tenantId(tenantId)
+                        .vendorId(user.getVendorId())
+                        .notificationType(NotificationType.USER_LOGIN)
+                        .title(notificationTitle)
+                        .message(user.getFirstName() +" has logged In ")
+                        .build()
+        );
+        notificationService.saveNotification(tenantId,user.getVendorId(),-1L, NotificationType.USER_LOGIN,notificationTitle, user.getFirstName() +" has logged In ");
+
+
+        return ResponseEntity.ok(
+                Map.of(
+                        "success", true,
+                        "message", "Verification successful.",
+                        "redirectUrl","/home1.html"
+                )
+        );
+    }
 
 }

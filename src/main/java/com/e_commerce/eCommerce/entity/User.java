@@ -12,6 +12,7 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDateTime;
 
@@ -59,6 +60,9 @@ public class User {
 
     @Column(name = "vendorid")
     private Long vendorId;
+    @Column(name = "dual_authentication", nullable = false)
+    @ColumnDefault("0")
+    private Boolean dualAuthentication = false;
 
     @Column(
             name = "google_id",

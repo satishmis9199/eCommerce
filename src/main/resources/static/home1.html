@@ -4933,6 +4933,10 @@ document.getElementById("closeReviewModal").addEventListener("click", ()=>closeO
           toast(res.message || "Invalid email or password.", "error");
           return;
         }
+        if (res.requiresSecondFactor) {
+    window.location.href = res.redirectUrl;
+    return;
+}
 
         closeOverlay("authOverlay");
         document.getElementById("loginForm").reset();
