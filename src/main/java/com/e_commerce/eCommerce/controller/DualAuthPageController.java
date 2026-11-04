@@ -1,3 +1,4 @@
+
 package com.e_commerce.eCommerce.controller;
 
 import com.e_commerce.eCommerce.config.TenantContext;
@@ -12,12 +13,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 @Controller
 @RequiredArgsConstructor
 @RequestMapping("/api")
-
 public class DualAuthPageController {
-
 
     private final PreAuthTokenService preAuthTokenService;
 
@@ -35,8 +37,11 @@ public class DualAuthPageController {
         try {
 
             if (token == null || token.isBlank()) {
-                System.out.println("Token value in 2fa "+token);
-                return "redirect:/home1.html";
+                return redirectToError(
+                        response,
+                        "Authentication session not found. Please login again.",
+                        "expired"
+                );
             }
 
             PreAuthToken session =
@@ -49,17 +54,38 @@ public class DualAuthPageController {
 
         } catch (Exception ex) {
 
-            Cookie cookie =
-                    new Cookie("PRE_AUTH_TOKEN", "");
-
-            cookie.setHttpOnly(true);
-            cookie.setSecure(true);
-            cookie.setPath("/api/u1/v1/auth/2fa");
-            cookie.setMaxAge(0);
-
-            response.addCookie(cookie);
-
-            return "redirect:/home1.html?error=invalid-session";
+            return redirectToError(
+                    response,
+                    "Your authentication session is invalid or expired. Please login again.",
+                    "expired"
+            );
         }
+    }
+
+    private String redirectToError(
+            HttpServletResponse response,
+            String message,
+            String type
+    ) {
+
+        // Clear the pre-authentication cookie
+        Cookie cookie = new Cookie("preAuthToken", "");
+
+        cookie.setHttpOnly(true);
+        cookie.setSecure(false); // true in production HTTPS
+        cookie.setPath("/api");
+        cookie.setMaxAge(0);
+
+        response.addCookie(cookie);
+
+        String encodedMessage = URLEncoder.encode(
+                message,
+                StandardCharsets.UTF_8
+        );
+
+        return "redirect:/dual-auth-error.html?type="
+                + type
+                + "&message="
+                + encodedMessage;
     }
 }

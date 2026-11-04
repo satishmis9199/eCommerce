@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Authentication Issue | MyStore</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Inter, Arial, Helvetica, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: #f4f6fa;
+            color: #172033;
+        }
+
+        .page-wrapper {
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: -0.7px;
+            color: #172033;
+        }
+
+        .brand span {
+            color: #2563eb;
+        }
+
+        .error-card {
+            background: #ffffff;
+            border: 1px solid #e9edf3;
+            border-radius: 18px;
+            padding: 42px 35px;
+            text-align: center;
+            box-shadow: 0 12px 45px rgba(20, 35, 60, 0.07);
+        }
+
+        .icon-wrapper {
+            width: 82px;
+            height: 82px;
+            margin: 0 auto 25px;
+            border-radius: 50%;
+            background: #fff1f2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .error-icon {
+            width: 43px;
+            height: 43px;
+            color: #dc2626;
+        }
+
+        h1 {
+            font-size: 25px;
+            font-weight: 750;
+            margin-bottom: 13px;
+            color: #172033;
+        }
+
+        .description {
+            font-size: 14px;
+            color: #6b7280;
+            line-height: 1.8;
+            margin-bottom: 22px;
+        }
+
+        .message-box {
+            padding: 15px 17px;
+            background: #fff7f7;
+            border: 1px solid #fee2e2;
+            border-radius: 10px;
+            color: #b91c1c;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 27px;
+            overflow-wrap: anywhere;
+        }
+
+        .message-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 5px;
+            color: #dc2626;
+        }
+
+        .action-button {
+            width: 100%;
+            min-height: 49px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            background: #2563eb;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 9px;
+            font-size: 14px;
+            font-weight: 650;
+            transition: background 0.2s, transform 0.2s;
+        }
+
+        .action-button:hover {
+            background: #1d4ed8;
+            transform: translateY(-1px);
+        }
+
+        .action-button svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .help-text {
+            margin-top: 23px;
+            font-size: 12px;
+            color: #9ca3af;
+            line-height: 1.7;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 25px;
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        @media (max-width: 480px) {
+            .error-card {
+                padding: 35px 22px;
+            }
+
+            h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="page-wrapper">
+
+    <div class="brand">
+        My<span>Store</span>
+    </div>
+
+    <main class="error-card">
+
+        <div class="icon-wrapper">
+            <svg class="error-icon"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.8"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 8v4"></path>
+                <path d="M12 16h.01"></path>
+
+            </svg>
+        </div>
+
+        <h1 id="pageTitle">Authentication Failed</h1>
+
+        <p class="description" id="description">
+            We couldn't complete your authentication request.
+            Please return to the shop and try again.
+        </p>
+
+        <div class="message-box">
+            <span class="message-label">What happened?</span>
+            <span id="errorMessage">
+                Your authentication session is invalid or expired.
+            </span>
+        </div>
+
+        <a href="/home1.html" class="action-button">
+
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M19 12H5"></path>
+                <path d="m12 19-7-7 7-7"></path>
+
+            </svg>
+
+            Back to Shop
+
+        </a>
+
+        <p class="help-text">
+            Your security is important to us.
+            If this problem continues, please try logging in again.
+        </p>
+
+    </main>
+
+    <div class="footer">
+        © 2026 MyStore. All rights reserved.
+    </div>
+
+</div>
+
+<script>
+    const params = new URLSearchParams(window.location.search);
+
+    const message = params.get("message");
+    const type = params.get("type") || "error";
+
+    const title = document.getElementById("pageTitle");
+    const description = document.getElementById("description");
+    const errorMessage = document.getElementById("errorMessage");
+
+    // Display backend message safely
+    if (message && message.trim()) {
+        errorMessage.textContent = message;
+    }
+
+    // Dynamic page title and description
+    if (type === "expired") {
+        title.textContent = "Session Expired";
+        description.textContent =
+            "Your authentication session has expired. Please return to the shop and log in again.";
+    } else if (type === "locked") {
+        title.textContent = "Verification Temporarily Locked";
+        description.textContent =
+            "Your verification attempts have been exhausted. Please try again later.";
+    } else if (type === "error") {
+        title.textContent = "Authentication Failed";
+    }
+</script>
+
+</body>
+</html>
