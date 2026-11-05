@@ -27,7 +27,15 @@ public class UserProfileUpdateRequest {
     )
     private String mobileNumber;
 
-    // Getters and Setters
+    private boolean dualAuthentication;
+
+    public boolean isDualAuthentication() {
+        return dualAuthentication;
+    }
+
+    public void setDualAuthentication(boolean dualAuthentication) {
+        this.dualAuthentication = dualAuthentication;
+    }
 
     public String getFirstName() {
         return firstName;

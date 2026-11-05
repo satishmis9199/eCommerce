@@ -1807,7 +1807,7 @@
                     Continue with Google
                 </button>
             </form>
-hg
+            hg
             <form id="forgotPasswordForm" style="display:none;">
                 <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">Enter your account email and we'll send
                     you a link to reset your password.</p>
@@ -5246,10 +5246,11 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
     });
 
     /* ---------------------------------------------------------------------
-       EDITABLE PROFILE — name / email / mobile
+       EDITABLE PROFILE — name / email / mobile / dual authentication (2FA)
        PUT /api/u1/v1/users/me   (API_ENDPOINTS.updateProfile)
-       Request : { firstName, lastName, email, mobileNumber }
-       Response: { message, user:{ id, firstName, lastName, email, mobileNumber } }
+       Request : { firstName, lastName, email, mobileNumber, dualAuthentication:true|false }
+       Response: { message, user:{ id, firstName, lastName, email, mobileNumber, dualAuthentication:true|false } }
+       GET /api/u1/v1/users/me (API_ENDPOINTS.userProfile) loads the profile form, incl. user.dualAuthentication.
        Errors  : 400 validation, 401 not logged in, 409 email/mobile already used
                  body: { message, errors?:{ email?, mobileNumber?, firstName? } }
        --------------------------------------------------------------------- */
@@ -5258,18 +5259,20 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
       if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
       return d;
     }
+    function isDualAuthOn(v){ return v === true || v === "true" || v === 1 || v === "1"; }
     function bindProfileForm(original){
       const form = document.getElementById("profileForm");
       if (!form) return;
       const saveBtn = document.getElementById("profileSaveBtn");
       const fieldMap = { firstName:"profFirstField", lastName:"profLastField", email:"profEmailField", mobileNumber:"profMobileField" };
-      const orig = { ...original, email: original.email.trim().toLowerCase(), mobileNumber: normalizeMobile(original.mobileNumber) };
+      const orig = { ...original, email: original.email.trim().toLowerCase(), mobileNumber: normalizeMobile(original.mobileNumber), dualAuthentication: isDualAuthOn(original.dualAuthentication) };
 
       const read = () => ({
         firstName:    document.getElementById("profFirst").value.trim(),
         lastName:     document.getElementById("profLast").value.trim(),
         email:        document.getElementById("profEmail").value.trim().toLowerCase(),
         mobileNumber: normalizeMobile(document.getElementById("profMobile").value),
+        dualAuthentication: document.getElementById("profDualAuth").checked,
       });
       const isDirty = () => JSON.stringify(read()) !== JSON.stringify(orig);
       const refreshBtn = () => { saveBtn.disabled = !isDirty(); };
@@ -5306,7 +5309,8 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
             body: JSON.stringify(data),
           });
           const body = (res && res.data) ? res.data : res;
-          AppState.user = { ...(AppState.user || {}), ...(body.user || body.id ? (body.user || body) : data) };
+          // dualAuthentication: backend value wins; fall back to what we just sent if the reply omits it
+          AppState.user = { ...(AppState.user || {}), dualAuthentication: data.dualAuthentication, ...(body.user || body.id ? (body.user || body) : data) };
           toast(res.message || "Profile updated successfully.", "success");
           await renderAccountPage("profile");   // re-render with the saved values
         } catch (err) {
@@ -5371,10 +5375,23 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
     async function renderAccountPage(pageId){
       const panel = document.getElementById("accountPanel");
       panel.innerHTML = `<div class="skeleton" style="height:220px;"></div>`;
-      const user = AppState.user || { name:"", email:"" };
-      const displayName = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ");
+      let user = AppState.user || { name:"", email:"" };
+      let displayName = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ");
 
       if (pageId==="profile"){
+        // Load fresh profile from the server: GET /api/u1/v1/users/me  (API_ENDPOINTS.userProfile)
+        // Response: { user:{ id, firstName, lastName, email, mobileNumber, dualAuthentication } }  (or same fields at top level / inside data)
+        // If the call fails (offline, 5xx) we quietly fall back to the cached AppState.user.
+        try {
+          const res = await apiRequest(API_ENDPOINTS.userProfile, { method: "GET" }, { silentError: true });
+          const body = (res && res.data) ? res.data : res;
+          const fresh = (body && body.user) ? body.user : body;
+          if (fresh && typeof fresh === "object") {
+            AppState.user = { ...(AppState.user || {}), ...fresh };
+            user = AppState.user;
+            displayName = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ");
+          }
+        } catch (e) { /* keep cached user */ }
         const nameParts = displayName.trim().split(/\s+/);
         const firstName = user.firstName || nameParts[0] || "";
         const lastName  = user.lastName  || (user.firstName ? "" : nameParts.slice(1).join(" "));
@@ -5402,12 +5419,19 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
                      value="${escapeHtml(user.mobileNumber||"")}" placeholder="Add mobile number">
               <div class="field-error">Please enter a valid 10-digit mobile number.</div>
             </div>
+            <div class="field" id="profDualAuthField">
+              <label class="filter-row" for="profDualAuth" style="cursor:pointer;">
+                <input type="checkbox" id="profDualAuth" ${isDualAuthOn(user.dualAuthentication) ? "checked" : ""}>
+                Enable Dual Authentication (2FA)
+              </label>
+              <div style="font-size:12px;opacity:.7;margin-top:4px;">When enabled, you will need a second verification step each time you sign in.</div>
+            </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button type="submit" class="btn btn-primary" id="profileSaveBtn" disabled>Save Changes</button>
               <button type="button" class="btn btn-ghost" id="profileResetBtn">Reset</button>
             </div>
           </form>`;
-        bindProfileForm({ firstName, lastName, email: user.email || "", mobileNumber: user.mobileNumber || "" });
+        bindProfileForm({ firstName, lastName, email: user.email || "", mobileNumber: user.mobileNumber || "", dualAuthentication: isDualAuthOn(user.dualAuthentication) });
       }
       else if (pageId === "orders") {
 

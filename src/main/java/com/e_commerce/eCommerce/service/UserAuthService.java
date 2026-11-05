@@ -329,6 +329,7 @@ public class UserAuthService {
         user.setPhone(request.getMobileNumber());
         user.setUpdatedAt(LocalDateTime.now());
         user.setUpdatedBy(String.valueOf(userDetail.getId()));
+        user.setDualAuthentication(request.isDualAuthentication());
 
         userRepos.saveAndFlush(user);
 
@@ -339,7 +340,8 @@ public class UserAuthService {
                         user.getFirstName(),
                         user.getLastName(),
                         user.getEmail(),
-                        user.getPhone()
+                        user.getPhone(),
+                        user.getDualAuthentication()
                 )
         );
     }
@@ -395,5 +397,32 @@ public class UserAuthService {
         userRepos.save(user);
 
         return getPrefence(userDetail, tenantId);
+    }
+
+    public UserProfileUpdateResponse getUsserProfile(CustomUserDetail userDetail, String tenantId) {
+        if (userDetail == null) {
+            throw new UnauthorizedException("Please login First");
+        }
+
+        if (tenantId == null) {
+            throw new TenantNoFoundException("Tenant Does Not exist");
+        }
+
+        User user = userRepos.findByTenantIdAndId(
+                tenantId, userDetail.getUser().getId());
+
+        if (user == null) {
+            throw new UsernameNotFoundException("User not found");
+        }
+        return new UserProfileUpdateResponse(
+                new UserProfileUpdateResponse.UserResponse(
+                        user.getId(),
+                        user.getFirstName(),
+                        user.getLastName(),
+                        user.getEmail(),
+                        user.getPhone(),
+                        user.getDualAuthentication()
+                )
+        );
     }
 }

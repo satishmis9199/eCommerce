@@ -233,6 +233,7 @@
 </div>
 
 <script>
+
     const otpInputs = document.querySelectorAll(".otp-input");
     const otpForm = document.getElementById("otpForm");
     const message = document.getElementById("message");
@@ -244,8 +245,7 @@
     otpInputs.forEach((input, index) => {
 
         input.addEventListener("input", () => {
-
-            input.value = input.value.replace(/\D/g, "");
+            input.value = input.value.replace(/\D/g, "").slice(0, 1);
 
             if (input.value && index < 5) {
                 otpInputs[index + 1].focus();
@@ -253,14 +253,12 @@
         });
 
         input.addEventListener("keydown", (e) => {
-
             if (e.key === "Backspace" && !input.value && index > 0) {
                 otpInputs[index - 1].focus();
             }
         });
 
         input.addEventListener("paste", (e) => {
-
             e.preventDefault();
 
             const pasted = e.clipboardData
@@ -314,17 +312,30 @@
 
             const result = await response.json();
 
-            if (!response.ok) {
-                throw new Error(result.message || "Invalid OTP.");
+            // Failed verification: Stay on same page
+            if (!response.ok || result.success !== true) {
+
+                showMessage(
+                    result.message || "Invalid OTP. Please try again.",
+                    "error"
+                );
+
+                return;
             }
 
+            // Successful verification
             showMessage("Verification successful!", "success");
 
-          window.location.href = result.redirectUrl;;
+            if (result.redirectUrl) {
+                window.location.href = result.redirectUrl;
+            }
 
         } catch (error) {
 
-            showMessage(error.message, "error");
+            showMessage(
+                error.message || "Something went wrong. Please try again.",
+                "error"
+            );
 
         } finally {
 
@@ -371,7 +382,7 @@
 
             const result = await response.json();
 
-            if (!response.ok) {
+            if (!response.ok || result.success !== true) {
                 throw new Error(result.message || "Unable to resend OTP.");
             }
 

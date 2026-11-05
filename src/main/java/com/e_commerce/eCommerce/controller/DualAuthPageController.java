@@ -49,7 +49,6 @@ public class DualAuthPageController {
                             token,
                             TenantContext.getTenantId()
                     );
-
             return "dual-verification";
 
         } catch (Exception ex) {
@@ -68,7 +67,6 @@ public class DualAuthPageController {
             String type
     ) {
 
-        // Clear the pre-authentication cookie
         Cookie cookie = new Cookie("preAuthToken", "");
 
         cookie.setHttpOnly(true);

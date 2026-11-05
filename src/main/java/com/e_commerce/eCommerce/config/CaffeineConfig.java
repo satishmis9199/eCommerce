@@ -1,6 +1,7 @@
 
         package com.e_commerce.eCommerce.config;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -151,6 +152,17 @@ public class CaffeineConfig {
     public RestClient geoapifyRestClient() {
         return RestClient.builder()
                 .baseUrl("https://api.geoapify.com")
+                .build();
+    }
+
+
+    @Bean("vendorOtpCache")
+    public Cache<String, String> vendorOtpCache() {
+
+        return Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofMinutes(2))
+                .maximumSize(10000)
+                .recordStats()
                 .build();
     }
 }

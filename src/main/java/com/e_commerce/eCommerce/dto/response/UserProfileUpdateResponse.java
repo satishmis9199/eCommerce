@@ -29,17 +29,27 @@ public class UserProfileUpdateResponse {
         private String lastName;
         private String email;
         private String mobileNumber;
+        private boolean dualAuthentication;
+
+        public boolean isDualAuthentication() {
+            return dualAuthentication;
+        }
+
+        public void setDualAuthentication(boolean dualAuthentication) {
+            this.dualAuthentication = dualAuthentication;
+        }
 
         public UserResponse() {
         }
 
         public UserResponse(Long id, String firstName, String lastName,
-                            String email, String mobileNumber) {
+                            String email, String mobileNumber,boolean dualAuthentication) {
             this.id = id;
             this.firstName = firstName;
             this.lastName = lastName;
             this.email = email;
             this.mobileNumber = mobileNumber;
+            this.dualAuthentication=dualAuthentication;
         }
 
         public Long getId() {

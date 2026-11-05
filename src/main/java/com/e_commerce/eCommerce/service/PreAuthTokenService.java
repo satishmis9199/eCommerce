@@ -9,8 +9,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.scheduling.annotation.Scheduled;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -97,6 +95,7 @@ public class PreAuthTokenService {
                     "Maximum verification attempts exceeded."
             );
         }
+
          log.info(("token Validated"));
         return session;
     }
@@ -110,7 +109,7 @@ public class PreAuthTokenService {
 
         session.setFailedAttempts(attempts);
 
-        // Invalidate after maximum failed attempts
+
         if (attempts >= MAX_FAILED_ATTEMPTS) {
             session.setConsumedAt(LocalDateTime.now());
         }
@@ -138,6 +137,7 @@ public class PreAuthTokenService {
         }
 
         session.setConsumedAt(LocalDateTime.now());
+        log.info("Token Marked as a Consumed");
 
         repository.save(session);
     }

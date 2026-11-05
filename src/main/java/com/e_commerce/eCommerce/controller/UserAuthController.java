@@ -17,10 +17,7 @@ import com.e_commerce.eCommerce.enums.NotificationType;
 import com.e_commerce.eCommerce.event.VendorNotificationEvent;
 import com.e_commerce.eCommerce.repository.UserRepos;
 import com.e_commerce.eCommerce.repository.VendorRepository;
-import com.e_commerce.eCommerce.service.CustomUserDetail;
-import com.e_commerce.eCommerce.service.NotificationService;
-import com.e_commerce.eCommerce.service.PreAuthTokenService;
-import com.e_commerce.eCommerce.service.UserAuthService;
+import com.e_commerce.eCommerce.service.*;
 import com.sun.nio.sctp.NotificationHandler;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,6 +41,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -66,6 +64,8 @@ public class UserAuthController {
     private final UserRepos userRepository;
     private final VendorRepository vendorRepository;
     private final JwtUtil jwtUtil;
+    private final PasswordEncoder passwordEncoder;
+    private final VendorOtpCacheService vendorOtpCacheService;
     private final PreAuthTokenService preAuthTokenService;
 
 
@@ -143,36 +143,36 @@ public class UserAuthController {
                                 "message", "Your account is inactive."
                         ));
             }
-            if(!user.getDualAuthentication()){
-                String tempToken=preAuthTokenService.generateToken(user.getId(),tenantId);
-                Cookie preAuthCookie =
-                        new Cookie("preAuthToken", tempToken);
-
-                preAuthCookie.setHttpOnly(true);
-                preAuthCookie.setSecure(true); // Local HTTP development
-                preAuthCookie.setPath("/api/dual-verification");
-                preAuthCookie.setMaxAge(300);
-
-                response.addCookie(preAuthCookie);
-
-
-                return ResponseEntity.ok(
-                        Map.of(
-                                "success", true,
-                                "requiresSecondFactor", true,
-                                "redirectUrl", "/api/dual-verification",
-                                "message", "Please complete second-level authentication."
-                        )
-                );
-
-
-            }
             user.setLastLoginIp(getClientIp(request));
             user.setLastLoginDevice(request.getHeader("User-Agent"));
             user.setLastLoginTime(LocalDateTime.now());
             user.setFailedLoginAttempt(0);
 
             userRepository.save(user);
+            if(user.getDualAuthentication()){
+                String tempToken=preAuthTokenService.generateToken(user.getId(),tenantId);
+                Cookie preAuthCookie =
+                        new Cookie("preAuthToken", tempToken);
+
+                preAuthCookie.setHttpOnly(true);
+                preAuthCookie.setSecure(true);
+                preAuthCookie.setPath("/api/dual-verification");
+                preAuthCookie.setMaxAge(300);
+                response.addCookie(preAuthCookie);
+                String otp=vendorOtpCacheService.generateOtp();
+                vendorOtpCacheService.saveOtp(tenantId,String.valueOf(user.getId()),passwordEncoder.encode(otp));
+                logger.info("Otp generated {}",otp);
+                return ResponseEntity.ok(
+                        Map.of(
+                                "success", true,
+                                "requiresSecondFactor", true,
+                                "redirectUrl", "/api/dual-verification?action="+otp,
+                                "message", "Please complete second-level authentication."
+                        )
+                );
+
+
+            }
             String token = jwtUtil.generateToken(
                     user.getId(),
                     user.getEmail(),
@@ -413,6 +413,27 @@ public class UserAuthController {
     }
 
 
+    @GetMapping("/u1/v1/users/me")
+    public ResponseEntity<ApiResponse<UserProfileUpdateResponse>> updateUserProfile(
+            @AuthenticationPrincipal CustomUserDetail userDetail) {
+
+        String tenantId = TenantContext.getTenantId();
+
+        UserProfileUpdateResponse response = userAuthService.getUsserProfile(
+                userDetail,
+                tenantId
+        );
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Profile Fetched Successfully",
+                        response
+                )
+        );
+    }
+
+
     @GetMapping("/u1/v1/users/me/preferences")
     public ResponseEntity<ApiResponse<NotificationPreferencesDTO>> getprefence(@AuthenticationPrincipal CustomUserDetail userDetail){
         String tenanatId=TenantContext.getTenantId();
@@ -468,8 +489,20 @@ public class UserAuthController {
                 preAuthToken,
                 TenantContext.getTenantId()
         );
-
         Long userId = session.getUserId();
+        String savedOtp=vendorOtpCacheService.getOtp(tenantId,String.valueOf(userId));
+        boolean match=passwordEncoder.matches(otp, savedOtp);
+        vendorOtpCacheService.deleteOtp(tenantId,String.valueOf(userId));
+        if(!match){
+            preAuthTokenService.recordFailedAttempt(session);
+            return ResponseEntity.badRequest().body(
+                    Map.of(
+                            "success", false,
+                            "message", "OTP has expired. Please request a new OTP."
+                    )
+            );
+
+        }
         User user=userRepository.findByTenantIdAndId(tenantId,userId);
         String token = jwtUtil.generateToken(
                 user.getId(),
@@ -484,7 +517,6 @@ public class UserAuthController {
 
         response.addCookie(cookie);
         CustomUserDetail userDetail = new CustomUserDetail(user);
-
         eventPublisher.publishEvent(
                 VendorNotificationEvent.builder()
                         .tenantId(tenantId)
@@ -496,7 +528,7 @@ public class UserAuthController {
         );
         notificationService.saveNotification(tenantId,user.getVendorId(),-1L, NotificationType.USER_LOGIN,notificationTitle, user.getFirstName() +" has logged In ");
 
-
+        preAuthTokenService.consumeToken(session);
         return ResponseEntity.ok(
                 Map.of(
                         "success", true,
