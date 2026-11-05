@@ -1,3 +1,4 @@
+
 package com.e_commerce.eCommerce;
 
 import org.springframework.boot.SpringApplication;
@@ -7,6 +8,8 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
+import java.util.TimeZone;
+
 @SpringBootApplication
 @EnableMethodSecurity
 @EnableAsync
@@ -15,7 +18,9 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 public class ECommerceApplication {
 
     public static void main(String[] args) {
+
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+
         SpringApplication.run(ECommerceApplication.class, args);
     }
-
 }
