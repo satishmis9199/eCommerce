@@ -498,7 +498,7 @@ public class UserAuthController {
             return ResponseEntity.badRequest().body(
                     Map.of(
                             "success", false,
-                            "message", "OTP has expired. Please request a new OTP."
+                            "message", "Invalid OTP. Please enter the correct OTP."
                     )
             );
 

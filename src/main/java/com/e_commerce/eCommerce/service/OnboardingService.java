@@ -500,7 +500,7 @@ public class OnboardingService {
                 ))
                 .build();
 
-        emailService.sendEmailAsync(emailRequest);
+        emailService.sendEmailAsync(emailRequest,"0");
 
         return response;
     }
@@ -580,7 +580,7 @@ public class OnboardingService {
                     ))
                     .build();
 
-            emailService.sendEmailAsync(approvalEmail);
+            emailService.sendEmailAsync(approvalEmail,"0");
 
             return "Approved Successfully";
         }
@@ -631,7 +631,7 @@ public class OnboardingService {
                 ))
                 .build();
 
-        emailService.sendEmailAsync(rejectionEmail);
+        emailService.sendEmailAsync(rejectionEmail,"0");
 
         return "Rejected Successfully";
     }

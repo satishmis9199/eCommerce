@@ -25,16 +25,13 @@ public class SuperAdminSeeder implements CommandLineRunner {
         try {
 
             String email = "admin@mystore.com";
-
             if (userRepository.existsByEmail(email)) {
                 logger.info("✅ Super Admin already exists.");
                 return;
             }
-
             User admin = new User();
-
-            admin.setFirstName("Super");
-            admin.setLastName("Admin");
+            admin.setFirstName("Satish");
+            admin.setLastName("Mishra");
 
             admin.setEmail(email);
 

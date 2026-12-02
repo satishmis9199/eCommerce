@@ -34,5 +34,9 @@ public class VendorPagesController {
     public String suspendPage(){
         return "vendor-suspend";
     }
+    @GetMapping("/u1/v2/email-config")
+    public String emailConfig(){
+        return "email-config";
+    }
 }
 

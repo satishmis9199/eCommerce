@@ -78,7 +78,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                         "expiryMinutes", 30
                 ))
                 .build();
-        emailService.sendEmailAsync(emailRequest);
+        emailService.sendEmailAsync(emailRequest,user.getTenantId());
 
         return links;
     }

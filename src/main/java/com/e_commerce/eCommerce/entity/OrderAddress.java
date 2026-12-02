@@ -1,6 +1,7 @@
 package com.e_commerce.eCommerce.entity;
 
 import jakarta.persistence.*;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,6 +11,7 @@ import java.time.LocalDateTime;
 @Table(name = "order_address")
 @Setter
 @Getter
+@Builder
 public class OrderAddress {
 
     @Id

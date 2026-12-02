@@ -8,6 +8,7 @@ import com.e_commerce.eCommerce.dto.request.*;
 import com.e_commerce.eCommerce.dto.response.VenodorBusinessProfile;
 import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.enums.ShopStatus;
+import com.e_commerce.eCommerce.exception.InvalidStateException;
 import com.e_commerce.eCommerce.repository.*;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -129,7 +131,7 @@ public class VendorService {
                         "supportEmail",
                         "support@kumarstore.online")).build();
 
-        emailService.sendEmailAsync(vendorEmail);
+        emailService.sendEmailAsync(vendorEmail,"0");
         return true;
     }
 
@@ -250,9 +252,23 @@ public class VendorService {
         if (!user.getTenantId().equalsIgnoreCase(tenantId)) {
             throw new RuntimeException("Try From Required Vendor Profile");
         }
+        if (user.getLastPasswordAt() != null &&
+                user.getLastPasswordAt().isAfter(LocalDateTime.now().minusDays(3))) {
+            LocalDateTime today=LocalDateTime.now();
+            LocalDateTime canChange=user.getLastPasswordAt().plusDays(3);
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
+
+            String formattedDate = user.getLastPasswordAt().format(formatter);
+
+            throw new InvalidStateException(
+                    "Your password was recently updated on " + formattedDate +
+                            ". You can change it again after "+canChange.format(formatter) +" day.."
+            );
+        }
         if (!passwordEncoder.matches(pas.getCurrentPassword(), user.getPassword())) {
             throw new RuntimeException("Current Password does not match.");
         }
+        user.setLastPasswordAt(LocalDateTime.now());
         user.setPassword(passwordEncoder.encode(pas.getNewPassword()));
         userRepos.save(user);
         return "Password Updated Successfully";

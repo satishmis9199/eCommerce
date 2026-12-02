@@ -1,0 +1,179 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Order Confirmation</title>
+  <style>
+    body {
+        margin: 0;
+        padding: 0;
+        background-color: #f4f4f5;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+    .wrapper {
+        width: 100%;
+        padding: 30px 0;
+    }
+    .container {
+        max-width: 480px;
+        margin: 0 auto;
+        background-color: #ffffff;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    .header {
+        background: linear-gradient(135deg, #16865c, #35b982);
+        padding: 26px;
+        text-align: center;
+    }
+    .header h1 {
+        color: #ffffff;
+        font-size: 21px;
+        margin: 0;
+    }
+    .body {
+        padding: 28px 24px;
+        color: #3a3a3c;
+        font-size: 15px;
+        line-height: 1.6;
+    }
+    .success-icon {
+        text-align: center;
+        font-size: 42px;
+        color: #16865c;
+        margin-bottom: 10px;
+    }
+    .success-title {
+        text-align: center;
+        color: #16865c;
+        font-size: 20px;
+        margin: 0 0 20px;
+    }
+    .order-box {
+        background-color: #f2faf5;
+        border: 1px solid #d8eee1;
+        border-radius: 8px;
+        padding: 18px;
+        margin: 22px 0;
+    }
+    .order-box table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .order-box td {
+        padding: 7px 0;
+        font-size: 14px;
+    }
+    .order-box td:last-child {
+        text-align: right;
+        font-weight: bold;
+    }
+    .status {
+        color: #16865c;
+        font-weight: bold;
+    }
+    .cta {
+        text-align: center;
+        margin: 26px 0 10px;
+    }
+    .cta a {
+        display: inline-block;
+        background-color: #16865c;
+        color: #ffffff;
+        text-decoration: none;
+        padding: 12px 28px;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: bold;
+    }
+    .footer {
+        text-align: center;
+        font-size: 12px;
+        color: #9a9a9e;
+        padding: 18px 24px 28px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="container">
+
+    <div class="header">
+      <h1 th:text="${tenantName}">Your Store</h1>
+    </div>
+
+    <div class="body">
+
+      <div class="success-icon">&#10004;</div>
+
+      <h2 class="success-title">
+        Order Placed Successfully!
+      </h2>
+
+      <p>
+        Hi <strong th:text="${customerName}">Customer</strong>,
+      </p>
+
+      <p>
+        Thank you for shopping with us!
+        Your order has been successfully placed.
+        We're excited to get your order ready.
+      </p>
+
+      <div class="order-box">
+        <table>
+          <tr>
+            <td>Order ID</td>
+            <td th:text="${orderId}">ORD-10001</td>
+          </tr>
+          <tr>
+            <td>Order Date</td>
+            <td th:text="${orderDate}">02 Dec 2026</td>
+          </tr>
+          <tr>
+            <td>Payment Method</td>
+            <td th:text="${paymentMethod}">ONLINE</td>
+          </tr>
+          <tr>
+            <td>Payment Status</td>
+            <td class="status"
+                th:text="${paymentStatus}">PAID</td>
+          </tr>
+        </table>
+      </div>
+
+      <p>
+        We will notify you about every update
+        regarding your order.
+      </p>
+
+      <div class="cta">
+        <a th:href="${orderTrackingUrl}"
+           href="https://yourstore.com">
+          Track Your Order
+        </a>
+      </div>
+
+      <p>
+        Thank you for choosing
+        <strong th:text="${tenantName}">Your Store</strong>!
+      </p>
+
+    </div>
+
+    <div class="footer">
+      You're receiving this email because you placed
+      an order with
+      <span th:text="${tenantName}">Your Store</span>.
+      <br>
+      <span th:if="${email != null}" th:text="${email}"></span>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

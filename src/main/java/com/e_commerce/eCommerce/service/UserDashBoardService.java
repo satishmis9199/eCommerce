@@ -756,7 +756,7 @@ public class UserDashBoardService {
 
                 ))
                 .build();
-        emailService.sendEmailAsync(emailRequest
+        emailService.sendEmailAsync(emailRequest,tenantId
         );
 
     }

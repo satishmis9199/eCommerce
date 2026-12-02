@@ -100,7 +100,7 @@ public class NewsletterReminderScheduler {
             return; // recently active hai, kuch mat bhejo
         }
 
-        reminderEmailService.sendReminderEmail(subscriber.getEmail(), tenantName, typeToSend,vendor.getSubDomain());
+        reminderEmailService.sendReminderEmail(subscriber.getEmail(), tenantName, typeToSend,vendor.getSubDomain(),tenantId);
 
         subscriber.setLastReminderSentAt(LocalDateTime.now());
         subscriber.setLastReminderType(typeToSend);

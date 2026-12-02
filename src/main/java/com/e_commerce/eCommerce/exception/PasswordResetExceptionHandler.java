@@ -171,6 +171,28 @@ public class PasswordResetExceptionHandler {
         modelAndView.setStatus(HttpStatus.UNAUTHORIZED);
         return modelAndView;
     }
+    @ExceptionHandler(AddressNotFoundExecption.class)
+    public ResponseEntity<ApiResponse<?>> invalidState(AddressNotFoundExecption exist){
+        exist.printStackTrace();
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(
+                        new ApiResponse<>(
+                                false,
+                                exist.getMessage()
+                        )
+                );
+    }
+    @ExceptionHandler(EmailConfigDoesNotExistException.class)
+    public ResponseEntity<ApiResponse<?>> emailConfigNot(AddressNotFoundExecption exist){
+        exist.printStackTrace();
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(
+                        new ApiResponse<>(
+                                false,
+                                exist.getMessage()
+                        )
+                );
+    }
 
 
 

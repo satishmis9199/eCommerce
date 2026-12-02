@@ -4,10 +4,13 @@ import com.e_commerce.eCommerce.CartLockManager;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.controller.CartController;
 import com.e_commerce.eCommerce.dto.*;
+import com.e_commerce.eCommerce.dto.request.EmailRequestDto;
 import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.enums.NotificationType;
 import com.e_commerce.eCommerce.event.OrderCreatedEvent;
 import com.e_commerce.eCommerce.event.OrderTrackingEvent;
+import com.e_commerce.eCommerce.exception.AddressNotFoundExecption;
+import com.e_commerce.eCommerce.exception.OrderNotFoundException;
 import com.e_commerce.eCommerce.repository.*;
 import com.razorpay.Payment;
 import com.razorpay.RazorpayClient;
@@ -19,6 +22,7 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -26,6 +30,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -51,7 +56,7 @@ public class CartsService {
     private final CartLockManager cartLockManager;
     private final CartTransactionalService cartTransactionalService;
     private final NotificationService notificationService;
-            ;
+    private final EmailService emailService;
 
 
     private final String keySecret = "yg04Jq5QC2yDIvBMWCslo1VC";
@@ -225,8 +230,6 @@ public class CartsService {
 
         Vendor vendor = vendorRepository.findByTenantId(tenantId)
                 .orElseThrow(() -> new RuntimeException("Vendor does not exist."));
-
-//         Optional: Limit addresses per user
         long count = addressRepository.countByUserIdAndTenantIdAndRowState(
                 user.getId(), tenantId, 1);
         if (count >= 10) {
@@ -358,23 +361,16 @@ public class CartsService {
         if (userDetail == null) {
             throw new RuntimeException("Please login first.");
         }
-
         User user = userDetail.getUser();
         String tenantId = TenantContext.getTenantId();
-
         if (tenantId == null || tenantId.isBlank()) {
             throw new RuntimeException("Invalid Tenant");
         }
         Vendor vendor = vendorRepository.findByTenantId(tenantId)
                 .orElseThrow(() -> new RuntimeException("Vendor not found"));
-        Address address = addressRepository
-                .findByIdAndUserIdAndTenantIdAndRowState(
-                        dto.getAddressId(),
-                        user.getId(),
-                        tenantId,
-                        1
-                )
-                .orElseThrow(() -> new RuntimeException("Address not found"));
+        Address address=findUserAddress(dto.getAddressId(),
+                user.getId(),
+                tenantId);
         Cart cart = cartRepository
                 .findByTenantIdAndVendorIdAndUserIdAndRowState(
                         tenantId,
@@ -392,7 +388,6 @@ public class CartsService {
             throw new RuntimeException("Cart is empty");
         }
         int canceled = cancelPendingOrder(user, tenantId);
-        logger.error("--Previous Order with Pending has been cancelled and New Ordder hs been Created ---- with Count --- " + canceled);
         Order order = new Order();
 
         order.setTenantId(tenantId);
@@ -413,39 +408,7 @@ public class CartsService {
         }
 
         order = orderRepository.save(order);
-        OrderAddress orderAddress = new OrderAddress();
-
-        orderAddress.setOrderId(order.getId());
-
-        orderAddress.setUserId(user.getId());
-
-        orderAddress.setTenantId(tenantId);
-
-        orderAddress.setFullName(address.getFullName());
-
-        orderAddress.setMobileNumber(address.getMobileNumber());
-
-        orderAddress.setAlternateMobile(address.getAlternateMobile());
-
-        orderAddress.setAddressLine1(address.getAddressLine1());
-
-        orderAddress.setAddressLine2(address.getAddressLine2());
-
-        orderAddress.setLandmark(address.getLandmark());
-
-        orderAddress.setCity(address.getCity());
-
-        orderAddress.setState(address.getState());
-
-        orderAddress.setPostalCode(address.getPostalCode());
-
-        orderAddress.setCountry(address.getCountry());
-
-        orderAddress.setAddressType(address.getAddressType());
-
-        OrderAddress savedAddress =
-                orderAddressRepository.save(orderAddress);
-
+        OrderAddress savedAddress=saveOrderAddress(order,user,address,tenantId);
         order.setOrderAddressId(savedAddress.getId());
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem cartItem : cartItems) {
@@ -639,6 +602,23 @@ public class CartsService {
                 "New Order Received",
                 "Order #" + savedOrder.getId() + " has been received."
         );
+        EmailRequestDto emailRequest = EmailRequestDto.builder()
+                .to(user.getEmail())
+                .subject("Your Order Has Been Successfully Placed – Order Confirmation")
+                .templateName("order-confirmstion")
+                .templateVariables(Map.of(
+                        "tenantName", vendor.getFirstName(),
+                        "customerName", user.getFirstName(),
+                        "orderId", savedOrder.getOrderNumber(),
+                        "orderDate",savedOrder.getCreatedAt(),
+                        "paymentMethod", savedOrder.getPaymentMethod(),
+                        "paymentStatus", savedOrder.getPaymentStatus(),
+                        "email","",
+                        "orderTrackingUrl",""
+                ))
+                .build();
+        emailService.sendEmailAsync(emailRequest,tenantId);
+
         return CheckoutResponseDTO.builder()
                 .orderId(savedOrder.getId())
                 .orderNumber(savedOrder.getOrderNumber())
@@ -646,6 +626,36 @@ public class CartsService {
                 .paymentStatus(savedOrder.getPaymentStatus())
                 .orderStatus(savedOrder.getOrderStatus())
                 .build();
+    }
+
+    private OrderAddress saveOrderAddress(Order order, User user, Address address, String tenantId) {
+        if(order ==null ){
+            throw new OrderNotFoundException("Order Not Found");
+        }
+        if(user==null){
+            throw new UsernameNotFoundException("Empty User");
+        }
+        if(address==null){
+            throw new AddressNotFoundExecption("Empty Address");
+        }
+        OrderAddress orderAddress = OrderAddress.builder()
+                .orderId(order.getId())
+                .userId(user.getId())
+                .tenantId(tenantId)
+                .fullName(address.getFullName())
+                .mobileNumber(user.getMobileNumber())
+                .alternateMobile(address.getAlternateMobile())
+                .addressLine1(address.getAddressLine1())
+                .addressLine2(address.getAddressLine2())
+                .landmark(address.getLandmark())
+                .city(address.getCity())
+                .state(address.getState())
+                .country(address.getCountry())
+                .addressType(address.getAddressType())
+                .build();
+        OrderAddress savedAddress =
+                orderAddressRepository.save(orderAddress);
+        return  savedAddress;
     }
 
     private int cancelPendingOrder(User user, String tenantId) {
@@ -972,4 +982,18 @@ public class CartsService {
             );
         }
     }
+    private Address findUserAddress(Long id,Long userid,String tenantId){
+        Optional<Address> address = addressRepository
+                .findByIdAndUserIdAndTenantIdAndRowState(
+                       id,
+                        userid,
+                        tenantId,
+                        1
+                );
+        if(address.isEmpty() || address==null){
+            throw new AddressNotFoundExecption("Address Not Exist for This user");
+        }
+        return address.get();
+    }
+
 }

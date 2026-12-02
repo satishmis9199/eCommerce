@@ -145,7 +145,7 @@ public class VendorAuthOtpController {
                             "otp",otp
                     ))
                     .build();
-            emailService.sendEmailAsync(emailRequest);
+            emailService.sendEmailAsync(emailRequest,tenantId);
             String token =
 
                     jwtUtil.generateToken(

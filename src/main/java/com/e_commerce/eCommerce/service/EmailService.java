@@ -1,7 +1,10 @@
 package com.e_commerce.eCommerce.service;
 
+import com.e_commerce.eCommerce.dto.VendorEmailConfigurationDto;
 import com.e_commerce.eCommerce.dto.request.EmailRequestDto;
+import com.e_commerce.eCommerce.entity.VendorEmailConfiguration;
 import com.e_commerce.eCommerce.enums.ReminderType;
+import com.e_commerce.eCommerce.repository.VendorEmailConfigurationRepo;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -18,6 +22,7 @@ import org.thymeleaf.context.Context;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Properties;
 
 
 @Slf4j
@@ -25,33 +30,44 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class EmailService {
 
-    private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
-    @Value("${app.mail.from:no-reply@example.com}")
-    private String defaultFrom;
+    private final VendorEmailConfigurationRepo vendorEmailConfigurationRepo;
     private static final String MISS_YOU_TEMPLATE = "email/miss-you-reminder";
     private static final String SPECIAL_OFFER_TEMPLATE = "email/special-offer-reminder";
     private static final String SPECIAL_OFFER_DISCOUNT_CODE = "WELCOME15";
     private static final int SPECIAL_OFFER_DISCOUNT_PERCENTAGE = 15;
 
-    public void sendEmail(EmailRequestDto request) {
+
+    public void sendEmail(EmailRequestDto request,VendorEmailConfigurationDto vendorEmailConfigurationDto) {
 
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-
+            JavaMailSenderImpl mailSender1 =new JavaMailSenderImpl();
+            Properties properties=new Properties();
+            properties.put("mail.smtp.auth", vendorEmailConfigurationDto.getSmtpAuth());
+            properties.put("mail.smtp.starttls.enable",vendorEmailConfigurationDto.getEnableTls());
+            properties.put("mail.smtp.connectiontimeout", String.valueOf(vendorEmailConfigurationDto.getConnectionTimeout()));
+            properties.put("mail.smtp.timeout", "5000");
+            properties.put("mail.smtp.writetimeout", "5000");
+            mailSender1.setHost(vendorEmailConfigurationDto.getSmtpHost());
+            mailSender1.setPassword(vendorEmailConfigurationDto.getAppPassword());
+            mailSender1.setPort(vendorEmailConfigurationDto.getSmtpPort());
+            mailSender1.setUsername(vendorEmailConfigurationDto.getEmailAddress());
+            mailSender1.setJavaMailProperties(properties);
+            MimeMessage message = mailSender1.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
                     message,
                     MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
                     "UTF-8"
             );
+            if(vendorEmailConfigurationDto.getDefaultFrom()!=null){
+                helper.setFrom(vendorEmailConfigurationDto.getDefaultFrom());
+            }
 
-            helper.setFrom(defaultFrom);
             helper.setTo(request.getTo());
             helper.setSubject(request.getSubject());
             if (request.getCc() != null && !request.getCc().isEmpty()) {
                 helper.setCc(request.getCc().toArray(new String[0]));
             }
-
             if (request.getBcc() != null && !request.getBcc().isEmpty()) {
                 helper.setBcc(request.getBcc().toArray(new String[0]));
             }
@@ -63,7 +79,7 @@ public class EmailService {
 
             helper.setText(body, html);
 
-            mailSender.send(message);
+            mailSender1.send(message);
         } catch (MessagingException | MailException ex) {
 
             log.error(
@@ -81,11 +97,28 @@ public class EmailService {
     }
 
     @Async
-    public void sendEmailAsync(EmailRequestDto request) {
+    public void sendEmailAsync(EmailRequestDto request,String tenantId) {
 
         try {
+            VendorEmailConfiguration vendorEmailConfiguration=vendorEmailConfigurationRepo.findActiveEmailConfiguration(tenantId);
+            if(vendorEmailConfiguration==null){
+                log.info("No EMail Server  Is Mappped");
+                return;
+            }
+            log.error("Emaiil From "+vendorEmailConfiguration.getDefaultFrom());
+            VendorEmailConfigurationDto vendorEmailConfigurationDto=new VendorEmailConfigurationDto();
+            vendorEmailConfigurationDto.setEmailAddress(vendorEmailConfiguration.getEmailAddress());
+            vendorEmailConfigurationDto.setAppPassword(vendorEmailConfiguration.getAppPassword());
+            vendorEmailConfigurationDto.setSmtpHost(vendorEmailConfiguration.getSmtpHost());
+            vendorEmailConfigurationDto.setSmtpAuth(vendorEmailConfiguration.getSmtpAuth());
+            vendorEmailConfigurationDto.setSmtpPort(vendorEmailConfiguration.getSmtpPort());
+            vendorEmailConfigurationDto.setEnableTls(vendorEmailConfiguration.getSmtpTls());
+            vendorEmailConfigurationDto.setConnectionTimeout(5000);
+            vendorEmailConfigurationDto.setTimeout(5000);
+            vendorEmailConfigurationDto.setWriteTimeout(5000);
+            vendorEmailConfigurationDto.setDefaultFrom(vendorEmailConfiguration.getDefaultFrom());
 
-            sendEmail(request);
+            sendEmail(request,vendorEmailConfigurationDto);
 
         } catch (EmailSendException ex) {
 
@@ -144,7 +177,7 @@ public class EmailService {
         return request.getText();
     }
 
-    public void sendReminderEmail(String email, String tenantName, ReminderType typeToSend,String subdomain) {
+    public void sendReminderEmail(String email, String tenantName, ReminderType typeToSend,String subdomain,String tenantId) {
 
         if (typeToSend == null) {
             log.warn("sendReminderEmail called with null ReminderType for {}, skipping", email);
@@ -179,7 +212,7 @@ public class EmailService {
                 .templateVariables(variables)
                 .build();
 
-        sendEmailAsync(request);
+        sendEmailAsync(request,tenantId);
     }
 
     public static class EmailSendException extends RuntimeException {

@@ -107,10 +107,6 @@ public class UserAuthService {
                     "Invalid authentication provider."
             );
         }
-
-        /*
-         * Duplicate email check
-         */
         User existingEmail =
                 userRepos.findByEmailAndVendorIdAndTenantId(
                         email,
@@ -123,10 +119,6 @@ public class UserAuthService {
                     "Email is already registered."
             );
         }
-
-        /*
-         * Google user validation
-         */
         if (isGoogleUser) {
 
             Optional<User> existingGoogleUser =
@@ -143,9 +135,6 @@ public class UserAuthService {
 
         } else {
 
-            /*
-             * Normal registration
-             */
             String mobileNumber =
                     registerRequestDTO.getMobileNumber();
 
@@ -277,13 +266,13 @@ public class UserAuthService {
                                             "loginLink",
                                             loginLink,
                                             "supportEmail",
-                                            "support@yourapp.com"
+                                            "satishmis9199@gmail.com"
                                     )
                             )
                             .build();
-
+            log.info("Tenant Id "+tenantId);
             service.sendEmailAsync(
-                    welcomeEmail
+                    welcomeEmail,tenantId
             );
 
         } catch (Exception e) {

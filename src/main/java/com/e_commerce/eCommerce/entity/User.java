@@ -137,6 +137,9 @@ public class User {
     )
     private Boolean credentialsSetupComplete = false;
 
+    @Column(name="last_updated_password")
+    private LocalDateTime lastPasswordAt;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
