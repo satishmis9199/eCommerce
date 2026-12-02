@@ -109,4 +109,6 @@ public interface UserRepos extends JpaRepository<User, Long> {
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
+
+    Optional <User> findByIdAndActive(Long id, boolean b);
 }

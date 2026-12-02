@@ -3,21 +3,28 @@ package com.e_commerce.eCommerce.service;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.request.VendorEmailConfigurationRequestDto;
 import com.e_commerce.eCommerce.dto.response.VendorEmailConfigurationResponseDto;
+import com.e_commerce.eCommerce.entity.Roles;
+import com.e_commerce.eCommerce.entity.User;
+import com.e_commerce.eCommerce.entity.Vendor;
 import com.e_commerce.eCommerce.entity.VendorEmailConfiguration;
-import com.e_commerce.eCommerce.exception.EmailConfigDoesNotExistException;
-import com.e_commerce.eCommerce.exception.InvalidStateException;
-import com.e_commerce.eCommerce.exception.TenantNoFoundException;
+import com.e_commerce.eCommerce.enums.EmailConfig;
+import com.e_commerce.eCommerce.exception.*;
+import com.e_commerce.eCommerce.repository.UserRepos;
 import com.e_commerce.eCommerce.repository.VendorEmailConfigurationRepo;
+import com.e_commerce.eCommerce.repository.VendorRepository;
 import com.openai.errors.NotFoundException;
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.MessagingException;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
@@ -27,6 +34,8 @@ import java.util.Properties;
 @Slf4j
 public class EmailConfigService {
     private final VendorEmailConfigurationRepo vendorEmailConfigurationRepo;
+    private final VendorRepository vendorRepository;
+    private final UserRepos userRepos;
     public VendorEmailConfigurationResponseDto findVendorEmailConfig(CustomUserDetail userDetail, String tenantId) {
         if(tenantId==null ){
             throw new TenantNoFoundException("Tenant Not Found");
@@ -64,7 +73,7 @@ public class EmailConfigService {
         VendorEmailConfiguration cfg = vendorEmailConfigurationRepo
                 .findByTenantIdAndIsActive(tenantId, true)
                 .orElseThrow(() -> new EmailConfigDoesNotExistException("Email configuration not found"));
-
+        log.info("inside a Test Connection of email");
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(cfg.getSmtpHost());
         sender.setPort(cfg.getSmtpPort());
@@ -91,6 +100,7 @@ public class EmailConfigService {
             cfg.setLastVerificationmessage("Connection verified successfully");
             vendorEmailConfigurationRepo.save(cfg);
         } catch (AuthenticationFailedException e) {
+
             fail(cfg, "Authentication failed. Check your email and app password.");
         } catch (MessagingException e) {
             log.warn("SMTP test failed for vendor {}: ", e.getMessage());
@@ -111,9 +121,6 @@ public class EmailConfigService {
             VendorEmailConfigurationRequestDto request,
             CustomUserDetail userDetail,
             String tenantId) {
-
-        log.info("========== SAVE EMAIL CONFIG STARTED ==========");
-
         try {
 
             if (userDetail == null) {
@@ -127,6 +134,10 @@ public class EmailConfigService {
             if (!Objects.equals(tenantId, TenantContext.getTenantId())) {
                 throw new InvalidStateException("Unauthorized Access");
             }
+            Optional<Vendor> vendor= vendorRepository.findByTenantId(tenantId);
+            if(vendor.isEmpty()){
+                throw new vendorNotFoundException("Vendor Does Not Found");
+            }
 
             log.info("Checking existing active email configuration for tenant: {}", tenantId);
 
@@ -136,19 +147,22 @@ public class EmailConfigService {
                             .isPresent();
 
             if (alreadyActive) {
-                log.warn("Active email configuration already exists for tenant: {}", tenantId);
-
                 throw new InvalidStateException(
                         "An active email configuration already exists for this store. " +
                                 "Please disable the existing configuration before adding another."
                 );
             }
-
-            // Create Configuration
+            EmailConfig emailConfig=null;
+            if(userDetail.getRole()==Roles.ADMIN){
+               emailConfig=EmailConfig.VENDOR;
+            }else {
+                throw new UnauthorizedException("Unauthorized");
+            }
             VendorEmailConfiguration configuration =
                     VendorEmailConfiguration.builder()
                             .tenantId(tenantId)
-                            .emailConfig(request.getEmailConfig())
+                            .emailConfig(emailConfig)
+                            .vendorId(vendor.get().getId())
                             .emailAddress(request.getEmailAddress())
                             .defaultFrom(request.getDefaultFrom())
                             .smtpHost(request.getSmtpHost())
@@ -160,9 +174,6 @@ public class EmailConfigService {
                             .isActive(true)
                             .build();
 
-            // IMPORTANT:
-            // vendorId is NOT NULL in your entity.
-            // Populate it using your existing vendor identification logic.
 
             vendorEmailConfigurationRepo.save(configuration);
 
@@ -231,8 +242,6 @@ public class EmailConfigService {
 
                 configuration.setAppPassword(request.getAppPassword());
             }
-
-            // Credentials changed, so verification must be repeated
             configuration.setIsVerified(false);
 
             vendorEmailConfigurationRepo.save(configuration);
@@ -257,4 +266,38 @@ public class EmailConfigService {
             throw ex;
         }
     }
+
+    public String disableConfig(CustomUserDetail userDetail, Map<String,Boolean> status) {
+        log.info("Inside Disable Config");
+        if(userDetail==null){
+            log.info("User Null In disable Config");
+            throw new InvalidStateException("User is Null");
+        }
+        if(status==null){
+            log.info("Status Null In disable Config");
+            throw new InvalidStateException("Status Is Empty");
+        }
+        Optional <User> user=userRepos.findByIdAndActive(userDetail.getId(),true);
+        if(user.isEmpty()){
+            log.info("User Null In disable Config");
+            throw new UsernameNotFoundException("User Does Not Exist");
+        }
+        if(user.get().getRole()!= Roles.ADMIN){
+            throw new AccessDeniedException("Unauthorized Access");
+        }
+        Optional <VendorEmailConfiguration> vendorEmailConfiguration=vendorEmailConfigurationRepo.findByTenantIdAndIsActive(TenantContext.getTenantId(),true);
+        if ((vendorEmailConfiguration.isEmpty())){
+            throw new RuntimeException("No Active Config To Disable");
+        }
+        VendorEmailConfiguration vendorEmailConfiguration1=vendorEmailConfiguration.get();
+        if(status.get("active")==true){
+            vendorEmailConfiguration1.setIsActive(true);
+        }else{
+            vendorEmailConfiguration1.setIsActive(false);
+        }
+
+        vendorEmailConfiguration1.setUpdatedAt(LocalDateTime.now());
+        vendorEmailConfigurationRepo.save(vendorEmailConfiguration1);
+        return "Disabled SuccessFully";
     }
+}

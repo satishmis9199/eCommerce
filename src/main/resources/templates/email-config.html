@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Email Configuration</title>
 
     <!-- INTEGRATION: shared dashboard stylesheet(s) yahan, is <style> se pehle link karo. -->
@@ -42,9 +42,11 @@
         }
         button, input { font: inherit; color: inherit; }
         [hidden] { display: none !important; }
+        html { -webkit-tap-highlight-color: transparent; }
+        button, label, .ec-provider { touch-action: manipulation; }
 
         /* ---------- Layout (mount points collapse while empty) ---------- */
-        .ec-layout { display: flex; min-height: 100vh; }
+        .ec-layout { display: flex; min-height: 100vh; min-height: 100dvh; }
         .ec-layout > aside:empty { display: none; }
         .ec-main { flex: 1; min-width: 0; }
         #dashboardHeader:empty { display: none; }
@@ -220,20 +222,108 @@
 
         /* ---------- Responsive ---------- */
         @media (max-width: 960px) {
+          .ec-layout { flex-direction: column; }          /* a mounted sidebar stacks on top instead of squeezing the page */
           .ec-grid { grid-template-columns: minmax(0, 1fr); }
           .ec-side { position: static; }
         }
+
+        /* Phones */
         @media (max-width: 640px) {
-          .ec-page { padding: 18px 14px 40px; }
-          .ec-title { font-size: 23px; }
-          .ec-card { padding: 16px; }
-          .ec-providers, .ec-fields { grid-template-columns: minmax(0, 1fr); }
-          .ec-provider { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; }
-          .ec-provider-icon { margin-bottom: 0; }
-          .ec-provider-desc { flex-basis: 100%; }
-          .ec-savebar { flex-direction: column-reverse; align-items: stretch; }
+          body { font-size: 15px; }
+          .ec-page {
+            padding: 16px max(14px, env(safe-area-inset-right)) 32px max(14px, env(safe-area-inset-left));
+          }
+          .ec-head { margin-bottom: 18px; }
+          .ec-store { margin-bottom: 14px; }
+          .ec-title { font-size: 22px; }
+          .ec-subtitle { font-size: 14px; }
+          .ec-col { gap: 14px; }
+          .ec-grid { gap: 14px; }
+
+          .ec-card { padding: 16px; border-radius: 12px; }
+          .ec-card-title { font-size: 16px; }
+          .ec-card-hint { margin-bottom: 14px; font-size: 13.5px; }
+
+          .ec-banner { flex-direction: column; align-items: stretch; gap: 8px; }
+          .ec-banner .ec-btn { align-self: flex-start; }
+
+          /* Providers: compact tappable rows */
+          .ec-providers, .ec-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+          .ec-fields { gap: 14px; }
+          .ec-provider {
+            flex-direction: row; flex-wrap: wrap; align-items: center;
+            column-gap: 12px; row-gap: 2px; padding: 12px 14px; min-height: 64px;
+          }
+          .ec-provider-icon { width: 40px; height: 40px; margin-bottom: 0; }
+          .ec-provider-desc { flex-basis: 100%; padding-left: 52px; margin-top: -2px; }
+
+          /* Inputs: 16px stops iOS Safari zooming in on focus; 46px = comfortable thumb target */
+          .ec-field input[type="text"], .ec-field input[type="email"],
+          .ec-field input[type="number"], .ec-field input[type="password"] {
+            font-size: 16px; min-height: 46px; padding: 11px 12px;
+          }
+          .ec-input-wrap input { padding-right: 52px; }
+          .ec-eye { width: 44px; height: 44px; right: 1px; }
+          .ec-field label { font-size: 14px; }
+          #passwordField { margin-top: 16px; }
+
+          /* Toggles */
+          .ec-toggles { margin-top: 16px; }
+          .ec-toggle { min-height: 60px; padding: 12px; gap: 12px; }
+          .ec-toggle-text { min-width: 0; }
+          .ec-toggle-text span { line-height: 1.35; }
+
+          /* Buttons */
+          .ec-btn { min-height: 46px; padding: 11px 16px; white-space: normal; text-align: center; }
+          .ec-btn-sm { min-height: 36px; padding: 6px 12px; }
+          .ec-actions { gap: 10px; }
+
+          /* Save bar sticks to the bottom so Save is always reachable while scrolling */
+          .ec-savebar {
+            position: sticky; bottom: 0; z-index: 30;
+            flex-direction: column; align-items: stretch; gap: 8px;
+            margin: 0 calc(-1 * max(14px, env(safe-area-inset-left)));
+            padding: 12px max(14px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+            background: color-mix(in srgb, var(--surface) 94%, transparent);
+            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+            border-top: 1px solid var(--border);
+            box-shadow: 0 -4px 16px rgba(16, 24, 40, .06);
+          }
+          .ec-savebar .ec-dirty { text-align: center; }
           .ec-btn-primary#btnSave { width: 100%; }
+
+          /* Status list */
+          .ec-status-row { padding: 12px 0; }
+
+          /* Toasts: top of screen, so they never hide behind the sticky Save bar or keyboard */
+          .ec-toasts {
+            top: calc(10px + env(safe-area-inset-top)); bottom: auto;
+            left: 12px; right: 12px; width: auto;
+          }
+
+          /* Confirm dialog becomes a bottom sheet */
+          .ec-modal { align-items: end; padding: 0; }
+          .ec-modal-box {
+            width: 100%; border-radius: 18px 18px 0 0;
+            padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+          }
+          .ec-modal-actions { flex-direction: column-reverse; gap: 8px; }
+          .ec-modal-actions .ec-btn { width: 100%; }
         }
+
+        /* Very small phones */
+        @media (max-width: 360px) {
+          .ec-title { font-size: 20px; }
+          .ec-card { padding: 14px; }
+          .ec-provider-desc { padding-left: 0; }
+        }
+
+        /* Phones in landscape: keep the sticky bar slim and the sheet scrollable */
+        @media (max-height: 480px) and (orientation: landscape) {
+          .ec-savebar { position: static; box-shadow: none; border-top: 0; background: none; padding-top: 0; }
+          .ec-modal-box { max-height: 100dvh; overflow-y: auto; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
         }

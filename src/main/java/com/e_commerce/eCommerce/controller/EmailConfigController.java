@@ -11,10 +11,13 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.checkerframework.checker.units.qual.A;
+import org.checkerframework.checker.units.qual.C;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @AllArgsConstructor
@@ -89,6 +92,15 @@ public class EmailConfigController {
                         true,
                         "Email configuration updated successfully",
                         null
+                )
+        );
+    }
+    @PatchMapping("/vendor/s1/v1/email-config/status")
+    public ResponseEntity<ApiResponse<?>> disableConfig(@AuthenticationPrincipal CustomUserDetail userDetail, @RequestBody Map<String,Boolean> map){
+        String messsage=emailConfigService.disableConfig(userDetail,map);
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,messsage,null
                 )
         );
     }
