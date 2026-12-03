@@ -65,8 +65,8 @@ public class EmailService {
 
             helper.setTo(request.getTo());
             helper.setSubject(request.getSubject());
-            if (request.getCc() != null && !request.getCc().isEmpty()) {
-                helper.setCc(request.getCc().toArray(new String[0]));
+            if (vendorEmailConfigurationDto.getDefaultFrom() != null && !vendorEmailConfigurationDto.getDefaultFrom().isEmpty()) {
+                helper.setCc(vendorEmailConfigurationDto.getDefaultFrom());
             }
             if (request.getBcc() != null && !request.getBcc().isEmpty()) {
                 helper.setBcc(request.getBcc().toArray(new String[0]));
@@ -102,10 +102,9 @@ public class EmailService {
         try {
             VendorEmailConfiguration vendorEmailConfiguration=vendorEmailConfigurationRepo.findActiveEmailConfiguration(tenantId);
             if(vendorEmailConfiguration==null){
-                log.info("No EMail Server  Is Mappped");
+                log.info("No EMail Server Is Mappped for this tenant {}",tenantId);
                 return;
             }
-            log.error("Emaiil From "+vendorEmailConfiguration.getDefaultFrom());
             VendorEmailConfigurationDto vendorEmailConfigurationDto=new VendorEmailConfigurationDto();
             vendorEmailConfigurationDto.setEmailAddress(vendorEmailConfiguration.getEmailAddress());
             vendorEmailConfigurationDto.setAppPassword(vendorEmailConfiguration.getAppPassword());

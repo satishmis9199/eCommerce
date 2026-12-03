@@ -57,6 +57,7 @@ public class CartsService {
     private final CartTransactionalService cartTransactionalService;
     private final NotificationService notificationService;
     private final EmailService emailService;
+    private  final UserRepos userRepos;
 
 
     private final String keySecret = "yg04Jq5QC2yDIvBMWCslo1VC";
@@ -393,7 +394,6 @@ public class CartsService {
         order.setTenantId(tenantId);
         order.setVendorId(vendor.getId());
         order.setUserId(user.getId());
-
         order.setPaymentMethod(dto.getPaymentMethod());
 
         if (dto.getPaymentMethod() == PaymentMethod.COD) {
@@ -412,7 +412,6 @@ public class CartsService {
         order.setOrderAddressId(savedAddress.getId());
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem cartItem : cartItems) {
-
             Product product =
                     productRepository.findByIdAndTenantIdAndVendorId(
                             cartItem.getProductId(),
@@ -525,6 +524,7 @@ public class CartsService {
                 );
 
                 orderRepository.save(savedOrder);
+
 
                 return CheckoutResponseDTO.builder()
                         .orderId(savedOrder.getId())
@@ -687,18 +687,21 @@ public class CartsService {
                 tenantId,
                 dto.getOrderId()
         );
-        if (order.getPaymentStatus() == PaymentStatus.PAID) {
-            return;
-        }
 
         if (order == null) {
             throw new RuntimeException("Order not found");
         }
-
+       Optional<User> user1=userRepos.findByIdAndTenantId(order.getUserId(),tenantId);
+        if(user1.isEmpty() ){
+            throw new UsernameNotFoundException("user Does not Found for Ordered Items");
+        }
+        User user=user1.get();
+        if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            return;
+        }
         try {
 
             JSONObject attributes = new JSONObject();
-
             attributes.put("razorpay_order_id", dto.getRazorpayOrderId());
             attributes.put("razorpay_payment_id", dto.getRazorpayPaymentId());
             attributes.put("razorpay_signature", dto.getRazorpaySignature());
@@ -714,7 +717,7 @@ public class CartsService {
                     razorpayClient.payments.fetch(
                             dto.getRazorpayPaymentId()
                     );
-
+logger.error("RazorPay recieved {}",payment);
             status = payment.get("status");
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -745,7 +748,7 @@ public class CartsService {
         }
 
 
-        orderRepository.save(order);
+       Order savedOrder= orderRepository.save(order);
 
         List<OrderItem> orderItems =
                 orderItemRepository.findByOrderId(order.getId());
@@ -792,6 +795,22 @@ public class CartsService {
 
             cartRepository.delete(cart);
         }
+        EmailRequestDto emailRequest = EmailRequestDto.builder()
+                .to(user.getEmail())
+                .subject("Your Order Has Been Successfully Placed – Order Confirmation")
+                .templateName("order-confirmstion")
+                .templateVariables(Map.of(
+                        "tenantName", user.getFirstName(),
+                        "customerName", user.getFirstName(),
+                        "orderId", savedOrder.getOrderNumber(),
+                        "orderDate",savedOrder.getCreatedAt(),
+                        "paymentMethod", savedOrder.getPaymentMethod(),
+                        "paymentStatus", savedOrder.getPaymentStatus(),
+                        "email","",
+                        "orderTrackingUrl",""
+                ))
+                .build();
+        emailService.sendEmailAsync(emailRequest,tenantId);
     }
 
     @Transactional

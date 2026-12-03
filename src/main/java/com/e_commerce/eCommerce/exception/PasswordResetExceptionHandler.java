@@ -165,8 +165,7 @@ public class PasswordResetExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ModelAndView handleAccessDenied(
             AccessDeniedException ex) {
-        ModelAndView  modelAndView=new ModelAndView("Access-denied");
-        log.info("Error message {}",ex.getMessage());
+        ModelAndView modelAndView=new ModelAndView("Access-denied");
         modelAndView.addObject("message",ex.getMessage());
         modelAndView.setStatus(HttpStatus.UNAUTHORIZED);
         return modelAndView;

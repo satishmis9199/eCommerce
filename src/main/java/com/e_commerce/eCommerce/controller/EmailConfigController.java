@@ -6,12 +6,9 @@ import com.e_commerce.eCommerce.dto.request.VendorEmailConfigurationRequestDto;
 import com.e_commerce.eCommerce.dto.response.VendorEmailConfigurationResponseDto;
 import com.e_commerce.eCommerce.service.CustomUserDetail;
 import com.e_commerce.eCommerce.service.EmailConfigService;
-import com.e_commerce.eCommerce.service.EmailService;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.checkerframework.checker.units.qual.A;
-import org.checkerframework.checker.units.qual.C;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,7 +47,7 @@ public class EmailConfigController {
                         new ApiResponse<>
                                 (
                                         true,
-                                        "test Connection",
+                                        "Test Connection success",
                                         null
 
                                 )
@@ -62,7 +59,6 @@ public class EmailConfigController {
             @AuthenticationPrincipal CustomUserDetail userDetail) {
 
         String tenantId = TenantContext.getTenantId();
-
         log.info("Saving email configuration for tenant: {}", tenantId);
 
         emailConfigService.saveVendorEmailConfig(request, userDetail, tenantId);

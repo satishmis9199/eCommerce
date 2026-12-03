@@ -12,7 +12,6 @@ import com.e_commerce.eCommerce.exception.*;
 import com.e_commerce.eCommerce.repository.UserRepos;
 import com.e_commerce.eCommerce.repository.VendorEmailConfigurationRepo;
 import com.e_commerce.eCommerce.repository.VendorRepository;
-import com.openai.errors.NotFoundException;
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.MessagingException;
 import lombok.AllArgsConstructor;
@@ -134,13 +133,6 @@ public class EmailConfigService {
             if (!Objects.equals(tenantId, TenantContext.getTenantId())) {
                 throw new InvalidStateException("Unauthorized Access");
             }
-            Optional<Vendor> vendor= vendorRepository.findByTenantId(tenantId);
-            if(vendor.isEmpty()){
-                throw new vendorNotFoundException("Vendor Does Not Found");
-            }
-
-            log.info("Checking existing active email configuration for tenant: {}", tenantId);
-
             boolean alreadyActive =
                     vendorEmailConfigurationRepo
                             .findByTenantIdAndIsActive(tenantId, true)
@@ -153,16 +145,26 @@ public class EmailConfigService {
                 );
             }
             EmailConfig emailConfig=null;
-            if(userDetail.getRole()==Roles.ADMIN){
+           Long vendorId =0L;
+           if(request.getEmailConfig()==EmailConfig.VENDOR && userDetail.getRole()==Roles.ADMIN){
                emailConfig=EmailConfig.VENDOR;
-            }else {
-                throw new UnauthorizedException("Unauthorized");
-            }
+               Optional<Vendor> vendor  = vendorRepository.findByTenantId(tenantId);
+               if(vendor.isEmpty()){
+                   throw new vendorNotFoundException("Vendor Does Not Found");
+               }
+               vendorId=vendor.get().getId();
+
+           } else if (request.getEmailConfig()==EmailConfig.APPLICATION && userDetail.getRole()==Roles.SUPER_ADMIN) {
+               emailConfig=EmailConfig.APPLICATION;
+
+           }else{
+               throw new UnauthorizedException("You do not have aa Sufficient Access ");
+           }
             VendorEmailConfiguration configuration =
                     VendorEmailConfiguration.builder()
                             .tenantId(tenantId)
                             .emailConfig(emailConfig)
-                            .vendorId(vendor.get().getId())
+                            .vendorId(vendorId)
                             .emailAddress(request.getEmailAddress())
                             .defaultFrom(request.getDefaultFrom())
                             .smtpHost(request.getSmtpHost())
@@ -300,4 +302,82 @@ public class EmailConfigService {
         vendorEmailConfigurationRepo.save(vendorEmailConfiguration1);
         return "Disabled SuccessFully";
     }
+
+
+
+    @Transactional
+    public String disableConfigAdmin(
+            CustomUserDetail userDetail,
+            Map<String, String> status) {
+
+        log.info("Inside Disable Config Admin");
+
+        if (userDetail == null) {
+            throw new InvalidStateException("User is Null");
+        }
+
+        if (status == null || status.isEmpty()) {
+            throw new InvalidStateException("Status Is Empty");
+        }
+
+        Optional<User> userOptional =
+                userRepos.findByIdAndActive(userDetail.getId(), true);
+
+        if (userOptional.isEmpty()) {
+            throw new UsernameNotFoundException("User Does Not Exist");
+        }
+
+        User user = userOptional.get();
+
+        String emailConfig = status.getOrDefault("emailConfig", "");
+
+        String activeStatus = status.get("active");
+
+        if (activeStatus == null ||
+                (!activeStatus.equalsIgnoreCase("true")
+                        && !activeStatus.equalsIgnoreCase("false"))) {
+            throw new InvalidStateException("Invalid Active Status");
+        }
+
+
+        if (!user.getRole().equals(Roles.SUPER_ADMIN)
+                ) {
+            throw new AccessDeniedException("Unauthorized Access");
+        }
+
+        String tenantId = TenantContext.getTenantId();
+
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new TenantNoFoundException("Tenant Not Found");
+        }
+
+        boolean active = Boolean.parseBoolean(activeStatus);
+
+        Optional<VendorEmailConfiguration> configOptional =
+                vendorEmailConfigurationRepo
+                        .findByTenantIdAndIsActive(tenantId, true);
+
+        if (configOptional.isEmpty()) {
+
+            if (active) {
+                throw new InvalidStateException(
+                        "No existing active configuration found"
+                );
+            }
+
+            return "No Active Email Configuration Found";
+        }
+
+        VendorEmailConfiguration config = configOptional.get();
+
+        config.setIsActive(active);
+        config.setUpdatedAt(LocalDateTime.now());
+
+        vendorEmailConfigurationRepo.save(config);
+
+        return active
+                ? "Email Configuration Enabled Successfully"
+                : "Email Configuration Disabled Successfully";
+    }
+
 }

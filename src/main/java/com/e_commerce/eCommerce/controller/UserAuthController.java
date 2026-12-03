@@ -78,7 +78,6 @@ public class UserAuthController {
 
         try {
             String tenantId = TenantContext.getTenantId();
-
             User existingUser =
                     userRepository.findByEmailAndTenantId(
                             dto.getEmail(),
@@ -147,7 +146,6 @@ public class UserAuthController {
             user.setLastLoginDevice(request.getHeader("User-Agent"));
             user.setLastLoginTime(LocalDateTime.now());
             user.setFailedLoginAttempt(0);
-
             userRepository.save(user);
             if(user.getDualAuthentication()){
                 String tempToken=preAuthTokenService.generateToken(user.getId(),tenantId);
@@ -161,7 +159,6 @@ public class UserAuthController {
                 response.addCookie(preAuthCookie);
                 String otp=vendorOtpCacheService.generateOtp();
                 vendorOtpCacheService.saveOtp(tenantId,String.valueOf(user.getId()),passwordEncoder.encode(otp));
-                logger.info("Otp generated {}",otp);
                 return ResponseEntity.ok(
                         Map.of(
                                 "success", true,
@@ -206,9 +203,7 @@ public class UserAuthController {
             );
 
         } catch (BadCredentialsException ex) {
-
             User user = userRepository.findByEmail(dto.getEmail());
-
             if (user != null) {
 
                 int failedAttempt = user.getFailedLoginAttempt() == null
@@ -219,7 +214,7 @@ public class UserAuthController {
 
                 user.setFailedLoginAttempt(failedAttempt);
 
-                if (failedAttempt >= 3) {
+                if (failedAttempt >= 5) {
                     user.setAccountLocked(true);
                     user.setAccountLockedUntil(LocalDateTime.now().plusMinutes(30));
                 }

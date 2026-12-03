@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -51,7 +52,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Transactional
     public String initiatePasswordSetup(User user, HttpServletRequest request) {
         Instant now = Instant.now();
-
         tokenRepository.invalidateOutstandingTokensForUser(user.getId(), now);
 
         String rawToken = tokenGenerator.generateRawToken(properties.getTokenByteLength());
@@ -63,7 +63,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         entity.setTokenHash(tokenHash);
         entity.setExpiresAt(now.plus(properties.getTokenExpiry()));
         tokenRepository.save(entity);
-
         String serverName = request.getServerName();
         String links = "http://" + serverName + "/reset-password?token=" + rawToken;
 
@@ -75,7 +74,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                 .templateVariables(Map.of(
                         "name", user.getFirstName(),
                         "resetLink", links,
-                        "expiryMinutes", 30
+                        "expiryMinutes", properties.getTokenExpiry()
                 ))
                 .build();
         emailService.sendEmailAsync(emailRequest,user.getTenantId());
@@ -127,12 +126,11 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         String hashedPassword = passwordEncoder.encode(newPassword);
         user.setPassword(hashedPassword);
         user.setCredentialsSetupComplete(true);
+        user.setLastPasswordAt(LocalDateTime.now());
+        user.setUpdatedBy(String.valueOf(user.getId()));
         userRepository.save(user);
-
         entity.setUsedAt(Instant.now());
         tokenRepository.save(entity);
-
-        log.info("Password successfully reset for userId={}, tenantId={}", user.getId(), user.getTenantId());
 
     }
 
@@ -165,9 +163,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         entity.setTokenHash(tokenHash);
         entity.setExpiresAt(now.plus(properties.getTokenExpiry()));
         tokenRepository.save(entity);
-        log.info("Password setup token issued for userId={}, tenantId={}, expiresAt={}",
-                user.getId(), user.getTenantId(), entity.getExpiresAt());
-
         return rawToken;
     }
 }

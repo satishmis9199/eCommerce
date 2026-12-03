@@ -6,18 +6,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 @Controller
-@RequestMapping("/s1")
 public class SuperAdminPagesController {
-    @GetMapping("/super/admin/v1/dashboard")
+    @GetMapping("/s1/super/admin/v1/dashboard")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public String getDahBoard() {
         return "SuperAdminDashBoard";
     }
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    @GetMapping("/admin/u1/v1/auditLog")
+    @GetMapping("/s1/admin/u1/v1/auditLog")
     public String getAuditPage(){
         return  "auditLogs";
     }
-
-
+    @GetMapping("/s1/admin/u1/v1/email-config")
+    public String getEmailConfig(){
+        return  "EmailSuperAdminConfig";
+    }
 }
