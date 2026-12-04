@@ -14,4 +14,8 @@ public class ProductDocumentController {
     public String getFestiveBanner(){
         return "festive-animation";
     }
+    @GetMapping("/u1/v1/order-status")
+    public String getOrrdertatus(){
+        return "order-status";
+    }
 }

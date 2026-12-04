@@ -101,6 +101,7 @@ public class SecurityConfig {
                                 "/super/admin",
                                 "/api/v1/auth/super-admin/login",
                                 "/api/**",
+                                "/order-status.html",
 
                                 "/css/**",
                                 "/home.html",

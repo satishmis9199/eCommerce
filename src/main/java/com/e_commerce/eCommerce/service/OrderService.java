@@ -7,7 +7,10 @@ import com.e_commerce.eCommerce.constants.GlobalConstants;
 import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.dto.request.UpdatePaymentDTO;
 import com.e_commerce.eCommerce.entity.*;
+import com.e_commerce.eCommerce.exception.OrderNotFoundException;
+import com.e_commerce.eCommerce.exception.TokenExpiredException;
 import com.e_commerce.eCommerce.repository.*;
+import com.e_commerce.eCommerce.util.Base64Util;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +31,6 @@ import java.util.*;
 public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
-    private final ProductRepository productRepository;
     private final VendorRepository vendorRepository;
     private final R2Properties r2Properties;
     private final OrderTrackingrepository orderTrackingrepository;
@@ -141,7 +143,7 @@ public class OrderService {
         return orderResponseDtos;
     }
 
-    public OrderTrackingResponseDto getTracking(CustomUserDetail userDetail, String orderId) {
+    public OrderTrackingResponseDto getTracking(String orderId) {
 
         String tenantId = TenantContext.getTenantId();
 
@@ -152,10 +154,6 @@ public class OrderService {
         Optional<Vendor> vendor = vendorRepository.findByTenantId(tenantId);
         if (vendor.isEmpty()) {
             throw new RuntimeException("Tenant does Not Exists");
-        }
-
-        if (userDetail == null) {
-            throw new RuntimeException("Please Login First");
         }
 
         Order order = orderRepository.findByTenantIdAndOrderNumber(tenantId, orderId);
@@ -467,8 +465,11 @@ log.error("Order No is "+updatePaymentDTO.getOrderNo());
     }
 
 
-
-
-
-
+    public String resolveOrderId(String token) {
+        if(token==null){
+            throw new OrderNotFoundException("Order Id is Null");
+        }
+        String orderid=Base64Util.decode(token);
+        return  orderid;
+    }
 }

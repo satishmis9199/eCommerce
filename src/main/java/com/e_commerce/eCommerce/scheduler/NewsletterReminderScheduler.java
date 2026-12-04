@@ -1,5 +1,6 @@
 package com.e_commerce.eCommerce.scheduler;
 
+import com.e_commerce.eCommerce.constants.GlobalConstants;
 import com.e_commerce.eCommerce.entity.EmailSubscriber;
 import com.e_commerce.eCommerce.entity.Order;
 import com.e_commerce.eCommerce.entity.Vendor;
@@ -16,17 +17,20 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
 @Profile("prod")
 @RequiredArgsConstructor
 public class NewsletterReminderScheduler {
+    private final AtomicBoolean locks=new AtomicBoolean(false);
 
     private final EmailSubscriberRepository newsletterSubscriberRepository;
-    private final OrderRepository orderRepository;
+
     private final EmailService reminderEmailService;
     private final VendorRepository vendorRepository;
     private final AuditLogService auditLogService;
@@ -36,14 +40,27 @@ public class NewsletterReminderScheduler {
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
     public void runInactiveSubscriberReminders() {
-        log.info("Newsletter reminder job started");
-        List<String> tenantIds = newsletterSubscriberRepository.findAllTenantIdsWithActiveSubscribers();
-        for (String tenantId : tenantIds) {
-            processTenant(tenantId);
+        if (!locks.compareAndSet(false, true)) {
+            log.info("Previous Job Is Still Executing");
+            return;
         }
-        log.info("Newsletter reminder job finished");
+        try {
+
+            log.info("Job Startedd");
+            log.info("Newsletter reminder job started");
+            List<String> tenantIds = newsletterSubscriberRepository.findAllTenantIdsWithActiveSubscribers();
+            for (String tenantId : tenantIds) {
+                processTenant(tenantId);
+            }
+            log.info("Newsletter reminder job finished");
+        }finally {
+            locks.set(false
+            );
+        }
     }
     private void processTenant(String tenantId) {
+
+        ArrayList<EmailSubscriber> emailSubscribers=new ArrayList<>();
         List<EmailSubscriber> subscribers =
                 newsletterSubscriberRepository.findByTenantIdAndSubscribedTrue(tenantId);
         Optional<Vendor> v2=vendorRepository.findByTenantId(tenantId);
@@ -52,19 +69,21 @@ public class NewsletterReminderScheduler {
         }
         Vendor vendor=v2.get();
         String tenantName = vendor.getStoreName();
+        for(EmailSubscriber emailSubscriber:subscribers){
+            emailSubscribers.add(emailSubscriber);
+                if(emailSubscribers.size()== GlobalConstants.BatchSize){
+                    evaluateAndSend(tenantId, tenantName, emailSubscribers);
+                    emailSubscribers.clear();
 
-        for (EmailSubscriber subscriber : subscribers) {
-            try {
-                evaluateAndSend(tenantId, tenantName, subscriber);
-            } catch (Exception e) {
+                }
+        }
+        if(!emailSubscribers.isEmpty()){
+            evaluateAndSend(tenantId, tenantName, emailSubscribers);
 
-                log.error("Failed to process reminder for subscriber {} (tenant {}): {}",
-                        subscriber.getEmail(), tenantId, e.getMessage());
-            }
         }
     }
 
-    private void evaluateAndSend(String tenantId, String tenantName, EmailSubscriber subscriber) {
+    private void evaluateAndSend(String tenantId, String tenantName, List<EmailSubscriber> subscribers) {
         String remarks = "";
         try {
 
@@ -74,22 +93,22 @@ public class NewsletterReminderScheduler {
                 throw new RuntimeException("Vendor Not Found");
             }
             Vendor vendor = v2.get();
-            if (!canSendReminderNow(subscriber)) {
-                remarks += "Remainder mail cannot be Send to "+subscriber.getEmail();
-                return;
+            for (EmailSubscriber subscriber :subscribers) {
+                if (!canSendReminderNow(subscriber)) {
+                    remarks += "Remainder mail cannot be Send to " + subscriber.getEmail();
+                    continue;
+                }
+                ReminderType typeToSend = ReminderType.MISS_YOU;
+                if (typeToSend == null) {
+                    remarks += "Remainder Type Is Null";
+                    return;
+                }
+                reminderEmailService.sendReminderEmail(subscriber.getEmail(), tenantName, typeToSend, vendor.getSubDomain(), tenantId);
+                subscriber.setLastReminderSentAt(LocalDateTime.now());
+                subscriber.setLastReminderType(typeToSend);
+                newsletterSubscriberRepository.save(subscriber);
+                remarks = " Remainder Sent SuccessFully " + subscriber.getEmail();
             }
-
-            ReminderType typeToSend = ReminderType.MISS_YOU;
-
-            if (typeToSend == null) {
-                remarks += "Remainder Type Is Null";
-                return;
-            }
-            reminderEmailService.sendReminderEmail(subscriber.getEmail(), tenantName, typeToSend, vendor.getSubDomain(), tenantId);
-            subscriber.setLastReminderSentAt(LocalDateTime.now());
-            subscriber.setLastReminderType(typeToSend);
-            newsletterSubscriberRepository.save(subscriber);
-            remarks = " Remainder Sent SuccessFully "+subscriber.getEmail();
         } finally {
             if (!remarks.isBlank() || remarks.isEmpty()) {
                 auditLogService.saveAudit(

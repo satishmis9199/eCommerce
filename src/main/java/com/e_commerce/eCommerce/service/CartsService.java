@@ -13,10 +13,12 @@ import com.e_commerce.eCommerce.event.OrderTrackingEvent;
 import com.e_commerce.eCommerce.exception.AddressNotFoundExecption;
 import com.e_commerce.eCommerce.exception.OrderNotFoundException;
 import com.e_commerce.eCommerce.repository.*;
+import com.e_commerce.eCommerce.util.Base64Util;
 import com.razorpay.Payment;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
 import com.razorpay.Utils;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
 import org.json.JSONObject;
@@ -357,7 +359,7 @@ public class CartsService {
 
     @Transactional
     public CheckoutResponseDTO placeOrder(CustomUserDetail userDetail,
-                                          CheckoutRequestDTO dto) {
+                                          CheckoutRequestDTO dto,HttpServletRequest request) {
         List<OrderItem> orderItems = new ArrayList<>();
         if (userDetail == null) {
             throw new RuntimeException("Please login first.");
@@ -598,6 +600,8 @@ public class CartsService {
                 "New Order Received",
                 "Order #" + savedOrder.getId() + " has been received."
         );
+        String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
+
         EmailRequestDto emailRequest = EmailRequestDto.builder()
                 .to(user.getEmail())
                 .subject("Your Order Has Been Successfully Placed – Order Confirmation")
@@ -610,7 +614,7 @@ public class CartsService {
                         "paymentMethod", savedOrder.getPaymentMethod(),
                         "paymentStatus", savedOrder.getPaymentStatus(),
                         "email","",
-                        "orderTrackingUrl",""
+                        "orderTrackingUrl",link
                 ))
                 .build();
         emailService.sendEmailAsync(emailRequest,tenantId);
@@ -674,7 +678,7 @@ public class CartsService {
 
 
     @Transactional
-    public void verifyOrderPayment(VerifyPaymentRequestDto dto) {
+    public void verifyOrderPayment(VerifyPaymentRequestDto dto, HttpServletRequest request) {
         String status = "";
         Payment payment=null;
         boolean isValid=false;
@@ -734,10 +738,13 @@ public class CartsService {
         }
         Order savedOrder= orderRepository.save(order);
         boolean reduction=reduceQuantity(savedOrder,tenantId);
-        sendOrdersNotification(user,savedOrder, GlobalConstants.orderPlacedTemaplate,GlobalConstants.orderPlacedSubject,tenantId);
+        sendOrdersNotification(user,savedOrder, GlobalConstants.orderPlacedTemaplate,GlobalConstants.orderPlacedSubject,tenantId,request);
     }
 
-    private void sendOrdersNotification(User user, Order savedOrder,String templateName,String subject,String tenantId) {
+    private void sendOrdersNotification(User user, Order savedOrder,String templateName,String subject,String tenantId,HttpServletRequest request) {
+        String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
+        logger.info("Domain Url is {}",link);
+
         EmailRequestDto emailRequest = EmailRequestDto.builder()
                 .to(user.getEmail())
                 .subject(subject)
@@ -750,7 +757,7 @@ public class CartsService {
                         "paymentMethod", savedOrder.getPaymentMethod(),
                         "paymentStatus", savedOrder.getPaymentStatus(),
                         "email",user.getEmail(),
-                        "orderTrackingUrl",""
+                        "orderTrackingUrl",link
                 ))
                 .build();
         emailService.sendEmailAsync(emailRequest,tenantId);

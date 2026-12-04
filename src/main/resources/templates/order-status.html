@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="color-scheme" content="light dark">
+  <title>Order Status</title>
+  <style>
+    :root {
+      --brand:#4f46e5; --on-brand:#fff;
+      --accent:var(--brand);
+      --bg:#f4f5f9; --card:#fff; --text:#1d2130; --muted:#667085; --line:#e3e6ee; --soft:#f1f2f7;
+      --done:#16a34a; --warn:#dc2626;
+      --sat:env(safe-area-inset-top, 0px);
+      --sab:env(safe-area-inset-bottom, 0px);
+      --sal:env(safe-area-inset-left, 0px);
+      --sar:env(safe-area-inset-right, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --accent:color-mix(in srgb, var(--brand) 55%, #fff); --bg:#0f1117; --card:#191c26; --text:#e8eaf1; --muted:#a0a7ba; --line:#2a2e3d; --soft:#222636; --done:#4ade80; --warn:#f87171; }
+    }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html { scroll-behavior:smooth; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+    body { margin:0; min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--text);
+           font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.45; }
+    body:has(dialog[open]) { overflow:hidden; }
+    a { color:inherit; }
+    [hidden] { display:none !important; }
+    :focus-visible { outline:3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset:2px; }
+
+    /* Header */
+    .hero { background:linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 65%, #000));
+            color:var(--on-brand);
+            padding:calc(18px + var(--sat)) calc(16px + var(--sar)) 80px calc(16px + var(--sal)); }
+    .hero-in { max-width:760px; margin:0 auto; display:flex; align-items:center; gap:14px; }
+    .logo { width:52px; height:52px; border-radius:14px; background:#fff; padding:6px; flex:none; display:flex;
+            align-items:center; justify-content:center; font-weight:800; font-size:1.4rem; color:var(--brand); overflow:hidden; }
+    .logo img { width:100%; height:100%; object-fit:contain; }
+    .hero h1 { margin:0; font-size:1.2rem; line-height:1.2; overflow-wrap:anywhere; }
+    .hero p { margin:2px 0 0; font-size:.85rem; opacity:.85; }
+
+    .wrap { max-width:760px; margin:-58px auto 0;
+            padding:0 calc(14px + var(--sar)) calc(32px + var(--sab)) calc(14px + var(--sal)); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; box-shadow:0 6px 24px rgba(0,0,0,.06); }
+    .card h2 { font-size:1rem; margin:0 0 16px; }
+
+    /* Summary */
+    .top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .k { font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    .v { font-weight:650; margin-top:2px; overflow-wrap:anywhere; }
+    .oid { font-size:1.1rem; }
+    .badge { background:var(--accent); color:var(--on-brand); padding:6px 14px; border-radius:999px; font-size:.82rem; font-weight:700; text-transform:capitalize; }
+    @media (prefers-color-scheme: dark) { .badge { color:#10121a; } }
+    .bar { height:8px; border-radius:99px; background:var(--soft); margin:16px 0; overflow:hidden; }
+    .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--accent), var(--done)); border-radius:99px; transition:width .8s ease; }
+    .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .tile { background:var(--soft); border-radius:12px; padding:12px; min-width:0; }
+    .tile .row { display:flex; align-items:center; gap:8px; }
+    .copy { flex:none; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:8px;
+            min-height:32px; padding:0 10px; font:inherit; font-size:.78rem; font-weight:600; cursor:pointer; }
+    .copy:active { transform:scale(.96); }
+    @media (max-width:600px) {
+      .tiles { grid-template-columns:1fr; gap:8px; }
+      .tile { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 14px; }
+      .tile .v { margin-top:0; text-align:right; }
+      .tile .row { flex-direction:row-reverse; }
+    }
+
+    /* Timeline */
+    .tl { list-style:none; margin:0; padding:0; }
+    .tl li { position:relative; padding:0 0 22px 42px; min-height:28px; }
+    .tl li:last-child { padding-bottom:0; }
+    .tl li::before { content:""; position:absolute; left:13px; top:28px; bottom:0; width:2px; background:var(--line); }
+    .tl li:last-child::before { display:none; }
+    .dot { position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%; border:2px solid var(--line); background:var(--card);
+           display:flex; align-items:center; justify-content:center; font-size:.75rem; color:#fff; }
+    .tl li.done .dot { background:var(--done); border-color:var(--done); }
+    .tl li.done::before { background:var(--done); }
+    .tl li.current .dot { border-color:var(--accent); box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); }
+    .lbl { font-weight:650; text-transform:capitalize; padding-top:2px; }
+    .tl li:not(.done) .lbl { color:var(--muted); font-weight:500; }
+    .desc, .ts { font-size:.84rem; color:var(--muted); }
+
+    /* Help */
+    .actions { display:flex; flex-wrap:wrap; gap:10px; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:10px 16px; border-radius:12px;
+           background:var(--soft); text-decoration:none; font-weight:600; font-size:.92rem; border:1px solid var(--line); overflow-wrap:anywhere; }
+    .btn:active { transform:scale(.98); }
+    .btn.wa { background:#25d366; color:#06371b; border-color:#25d366; }
+    @media (max-width:600px) { .actions .btn { flex:1 1 100%; } }
+    .addr { margin-top:14px; font-size:.88rem; color:var(--muted); }
+
+    /* Footer */
+    footer { text-align:center; font-size:.82rem; color:var(--muted); padding-top:6px; }
+    .links, .social { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 6px; margin:0 0 12px; }
+    .links button { background:none; border:0; color:var(--muted); font:inherit; cursor:pointer; text-decoration:underline; padding:10px 8px; min-height:40px; }
+    .links button:hover { color:var(--accent); }
+    .social a { display:inline-flex; align-items:center; min-height:38px; padding:4px 14px; border:1px solid var(--line); border-radius:99px; text-decoration:none; background:var(--card); }
+
+    /* States */
+    .msg { text-align:center; padding:36px 16px; color:var(--muted); }
+    .msg.error { color:var(--warn); }
+    .msg .btn { margin-top:14px; color:var(--text); cursor:pointer; font-family:inherit; }
+    .spin { width:28px; height:28px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:s .8s linear infinite; margin:0 auto 12px; }
+    @keyframes s { to { transform:rotate(360deg); } }
+
+    /* Policy modal: bottom sheet on mobile, centered on desktop */
+    dialog { width:min(640px, calc(100% - 24px)); max-height:85vh; max-height:85dvh; border:1px solid var(--line); border-radius:16px;
+             padding:0; background:var(--card); color:var(--text); flex-direction:column; overflow:hidden; }
+    dialog[open] { display:flex; }
+    dialog::backdrop { background:rgba(0,0,0,.5); }
+    .dh { flex:none; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px 14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+    .dh h3 { margin:0; font-size:1.05rem; }
+    .dh button { flex:none; border:0; background:var(--soft); color:var(--text); width:40px; height:40px; border-radius:50%; font-size:1rem; cursor:pointer; }
+    #dBody { flex:1; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+             padding:16px 20px calc(24px + var(--sab)); font-size:.95rem; line-height:1.55; overflow-wrap:anywhere; }
+    #dBody img, #dBody video, #dBody iframe { max-width:100%; height:auto; }
+    #dBody table { display:block; max-width:100%; overflow-x:auto; }
+    @media (max-width:600px) {
+      dialog { width:100%; max-width:100%; max-height:88vh; max-height:88dvh; margin:auto 0 0; border-radius:20px 20px 0 0; border-bottom:0; }
+      dialog[open] { animation:sheet .25s ease-out; }
+      @keyframes sheet { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="logo" id="logo">S</div>
+    <div>
+      <h1 id="storeName">Order Status</h1>
+      <p id="tagline" hidden></p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="state" class="card msg" role="status" aria-live="polite"><div class="spin"></div>Loading order details&#x2026;</div>
+
+  <div id="content" hidden>
+    <section class="card">
+      <div class="top">
+        <div><div class="k">Order</div><div class="v oid" id="orderId"></div></div>
+        <span class="badge" id="status"></span>
+      </div>
+      <div class="bar"><i id="progress"></i></div>
+      <div class="tiles">
+        <div class="tile"><div class="k">Estimated delivery</div><div class="v" id="eta">-</div></div>
+        <div class="tile"><div class="k">Courier</div><div class="v" id="courier">-</div></div>
+        <div class="tile">
+          <div class="k">Tracking no.</div>
+          <div class="row"><div class="v" id="tracking">-</div><button type="button" class="copy" id="copyTrk" hidden>Copy</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Order progress</h2>
+      <ul class="tl" id="history"></ul>
+    </section>
+
+    <section class="card" id="returnCard" hidden>
+      <h2>Return progress</h2>
+      <ul class="tl" id="returnHistory"></ul>
+    </section>
+  </div>
+
+  <section class="card" id="helpCard" hidden>
+    <h2>Need help with your order?</h2>
+    <div class="actions" id="actions"></div>
+    <div class="addr" id="addr" hidden></div>
+  </section>
+
+  <footer>
+    <div class="links" id="policyLinks"></div>
+    <div class="social" id="social"></div>
+    <div id="copy"></div>
+  </footer>
+</main>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div class="dh"><h3 id="dTitle"></h3><button type="button" id="dClose" aria-label="Close">&#x2715;</button></div>
+  <div id="dBody"></div>
+</dialog>
+
+<!-- th:inline="none": Thymeleaf script ke andar inline expressions process nahi karega -->
+<script th:inline="none">
+  /* ====== CONFIG ====== */
+  const API_BASE   = '';  // same origin (kumar.localhost:8086) ho to khaali rakho
+  const ASSET_BASE = '';  // logo/favicon files jahan serve hoti hain, e.g. '/uploads' ya 'https://cdn...'
+  /* ==================== */
+
+  const $ = id => document.getElementById(id);
+  let store = null;
+  let token = null;
+
+  const asset = p => {
+    if (!p) return '';
+    if (/^(https?:)?\/\//i.test(p) || p.startsWith('data:')) return p;
+    return ASSET_BASE.replace(/\/$/, '') + '/' + p.replace(/^\//, '');
+  };
+
+  // Policies rich-text HTML aata hai: script/iframe/on* hata kar hi dikhate hain
+  function clean(html) {
+    const doc = new DOMParser().parseFromString(html || '', 'text/html');
+    doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form').forEach(n => n.remove());
+    doc.body.querySelectorAll('*').forEach(el => {
+      Array.from(el.attributes).forEach(a => {
+        const n = a.name.toLowerCase();
+        if (n.startsWith('on') || ((n === 'href' || n === 'src') && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
+      });
+    });
+    doc.body.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    return doc.body.innerHTML;
+  }
+
+  const fmtDate = (v, t) => {
+    if (!v) return '';
+    const d = new Date(v);
+    if (isNaN(d)) return v;
+    return t
+      ? d.toLocaleString(undefined, { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })
+      : d.toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' });
+  };
+
+  /* ---------- STORE ---------- */
+  function applyTheme(color) {
+    if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color || '')) return;
+    let h = color.slice(1);
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const rgb = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
+    const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+    const root = document.documentElement.style;
+    root.setProperty('--brand', color);
+    root.setProperty('--on-brand', lum > 0.62 ? '#1d2130' : '#ffffff');
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute('content', color);   // mobile browser address bar ka color
+  }
+
+  function link(label, href, cls) {
+    const a = document.createElement('a');
+    a.className = cls || 'btn';
+    a.href = href; a.textContent = label;
+    if (/^https?:/i.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+    return a;
+  }
+
+  function openPolicy(title, html) {
+    $('dTitle').textContent = title;
+    $('dBody').innerHTML = clean(html);
+    $('dBody').scrollTop = 0;
+    $('dlg').showModal();
+  }
+  $('dClose').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+
+  function renderStore(s) {
+    store = s;
+    const name = s.storeName || s.businessName || 'Store';
+    applyTheme(s.themeColor);
+    document.title = name + ' | Order Status';
+    $('storeName').textContent = name;
+    if (s.tagline && s.tagline.trim().toLowerCase() !== name.trim().toLowerCase()) {
+      $('tagline').textContent = s.tagline; $('tagline').hidden = false;
+    }
+
+    // Pehle initial letter dikhao, image load ho jaye to replace kar do
+    const logoBox = $('logo');
+    logoBox.textContent = name.charAt(0).toUpperCase();
+    if (s.logoUrl) {
+      const img = new Image();
+      img.alt = name;
+      img.onload = () => { logoBox.textContent = ''; logoBox.appendChild(img); };
+      img.src = asset(s.logoUrl);       // fail ho to initial letter hi rehta hai
+    }
+
+    if (s.faviconUrl) {
+      let ic = document.querySelector('link[rel~="icon"]');
+      if (!ic) { ic = document.createElement('link'); ic.rel = 'icon'; document.head.appendChild(ic); }
+      ic.href = asset(s.faviconUrl);
+    }
+
+    // Help
+    const act = $('actions');
+    act.textContent = '';
+    const phone = (s.supportPhone || '').trim();
+    if (phone) act.appendChild(link('\ud83d\udcde ' + phone, 'tel:' + phone.replace(/[^\d+]/g, '')));
+    if (s.supportEmail) act.appendChild(link('\u2709\ufe0f ' + s.supportEmail, 'mailto:' + s.supportEmail));
+    const wa = ((s.socialMedia && s.socialMedia.whatsapp) || '').replace(/\D/g, '');
+    if (wa) act.appendChild(link('WhatsApp', 'https://wa.me/' + (wa.length === 10 ? '91' + wa : wa), 'btn wa'));
+    if (s.address) { $('addr').textContent = '\ud83d\udccd ' + s.address; $('addr').hidden = false; }
+    $('helpCard').hidden = !(act.children.length || s.address);
+
+    // Policies (array of objects)
+    const p = s.policies || {};
+    const policyList = [
+      { label: 'Return Policy',       key: 'returnPolicy' },
+      { label: 'Shipping Policy',     key: 'shippingPolicy' },
+      { label: 'Cancellation Policy', key: 'cancellationPolicy' },
+      { label: 'Privacy Policy',      key: 'privacyPolicy' },
+      { label: 'Terms & Conditions',  key: 'termsAndConditions' }
+    ];
+    $('policyLinks').textContent = '';
+    policyList.forEach(item => {
+      if (!p[item.key]) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = item.label;
+      b.onclick = () => openPolicy(item.label, p[item.key]);
+      $('policyLinks').appendChild(b);
+    });
+
+    // Social (dashboard placeholder links '/vendor/...' skip)
+    const sm = s.socialMedia || {};
+    $('social').textContent = '';
+    ['facebook','instagram','linkedin','twitter','youtube'].forEach(k => {
+      const u = sm[k];
+      if (!u || /\/vendor\//i.test(u) || u.trim() === '#') return;
+      $('social').appendChild(link(k.charAt(0).toUpperCase() + k.slice(1), u, ''));
+    });
+
+    $('copy').textContent = '\u00a9 ' + new Date().getFullYear() + ' ' + name;
+  }
+
+  /* ---------- ORDER ---------- */
+  function showError(text, canRetry) {
+    const s = $('state');
+    s.className = 'card msg error';
+    s.textContent = text;
+    if (canRetry) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = 'Try again';
+      b.onclick = () => { showLoading(); loadOrder(false); };
+      s.appendChild(document.createElement('br'));
+      s.appendChild(b);
+    }
+    s.hidden = false;
+    $('content').hidden = true;
+  }
+
+  function showLoading() {
+    const s = $('state');
+    s.className = 'card msg';
+    s.innerHTML = '<div class="spin"></div>Loading order details&#x2026;';
+    s.hidden = false;
+  }
+
+  function renderTimeline(el, steps, currentKey) {
+    el.textContent = '';
+    (steps || []).forEach(step => {
+      const li = document.createElement('li');
+      if (step.completed) li.classList.add('done');
+      if (step.status === currentKey) li.classList.add('current');
+      const dot = document.createElement('span');
+      dot.className = 'dot'; dot.textContent = step.completed ? '\u2713' : '';
+      li.appendChild(dot);
+      const lbl = document.createElement('div');
+      lbl.className = 'lbl'; lbl.textContent = step.label || step.status;
+      li.appendChild(lbl);
+      if (step.description) { const d = document.createElement('div'); d.className = 'desc'; d.textContent = step.description; li.appendChild(d); }
+      if (step.timestamp)   { const t = document.createElement('div'); t.className = 'ts';   t.textContent = fmtDate(step.timestamp, true); li.appendChild(t); }
+      el.appendChild(li);
+    });
+  }
+
+  function renderOrder(data) {
+    $('orderId').textContent = data.orderId || '-';
+    $('status').textContent = (data.currentStatus || '').replace(/_/g, ' ');
+    $('courier').textContent = data.courierName || '-';
+    $('tracking').textContent = data.trackingNumber || '-';
+    $('copyTrk').hidden = !data.trackingNumber;
+    $('eta').textContent = fmtDate(data.estimatedDelivery) || '-';
+
+    const steps = data.history || [];
+    const done = steps.filter(s => s.completed).length;
+    requestAnimationFrame(() => { $('progress').style.width = (steps.length ? Math.round(done / steps.length * 100) : 0) + '%'; });
+
+    renderTimeline($('history'), steps, data.currentStatus);
+    const hasReturn = data.returnStatus && data.returnStatus !== 'NONE';
+    $('returnCard').hidden = !hasReturn;
+    if (hasReturn) renderTimeline($('returnHistory'), data.returnHistory, data.returnStatus);
+
+    $('state').hidden = true;
+    $('content').hidden = false;
+  }
+
+  // Tracking number copy (clipboard API + purane browsers ke liye fallback)
+  $('copyTrk').onclick = async () => {
+    const txt = $('tracking').textContent.trim();
+    const btn = $('copyTrk');
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; }
+    catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (__) {}
+      ta.remove();
+    }
+    btn.textContent = ok ? 'Copied' : 'Failed';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+  };
+
+  async function getJson(url) {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    let body = null;
+    try { body = await res.json(); } catch (_) {}
+    return { ok: res.ok, body: body };
+  }
+
+  async function loadOrder(silent) {
+    try {
+      const r = await getJson(API_BASE + '/api/u1/v1/order/' + encodeURIComponent(token) + '/status');
+      if (!r.ok || !r.body || r.body.success === false || !r.body.data) {
+        if (!silent) showError((r.body && r.body.message) || 'Unable to fetch order details. Please check your link.', true);
+        return;
+      }
+      renderOrder(r.body.data);
+    } catch (e) {
+      if (!silent) showError('Network error. Check your connection and try again.', true);
+    }
+  }
+
+  function load() {
+    // Store info independent hai: fail ho to bhi order status dikhega
+    getJson(API_BASE + '/api/u1/v1/store/info')
+      .then(r => { if (r.ok && r.body) renderStore(r.body.data || r.body); })
+      .catch(() => {});
+
+    token = new URLSearchParams(location.search).get('action');
+    if (!token) return showError('Invalid link: order token is missing.', false);
+    loadOrder(false);
+  }
+
+  // Mobile: user tab/app par wapas aaye to status chup-chaap refresh karo
+  let lastHidden = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { lastHidden = Date.now(); return; }
+    if (token && lastHidden && Date.now() - lastHidden > 30000) loadOrder(true);
+  });
+
+  load();
+</script>
+</body>
+</html>

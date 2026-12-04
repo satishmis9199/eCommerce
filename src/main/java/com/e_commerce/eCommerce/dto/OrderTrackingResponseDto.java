@@ -15,10 +15,10 @@ public class OrderTrackingResponseDto {
 
     private String orderId;
     private String currentStatus;
-    private String returnStatus;// "placed" | "confirmed" | "shipped" | "out_for_delivery" | "delivered" | "cancelled"
+    private String returnStatus;
     private String courierName;
     private String trackingNumber;
-    private String estimatedDelivery;   // yyyy-MM-dd format string
+    private String estimatedDelivery;
     private List<OrderTrackingHistoryDto> history;
     private List<ReturnTrackingHistory> returnHistory;
 

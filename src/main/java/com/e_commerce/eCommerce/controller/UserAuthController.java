@@ -18,6 +18,7 @@ import com.e_commerce.eCommerce.event.VendorNotificationEvent;
 import com.e_commerce.eCommerce.repository.UserRepos;
 import com.e_commerce.eCommerce.repository.VendorRepository;
 import com.e_commerce.eCommerce.service.*;
+import com.e_commerce.eCommerce.util.Base64Util;
 import com.sun.nio.sctp.NotificationHandler;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -77,6 +78,7 @@ public class UserAuthController {
             HttpServletResponse response) {
 
         try {
+            logger.info("encode value {}",Base64Util.encode("ORD-KUMA-38"));
             String tenantId = TenantContext.getTenantId();
             User existingUser =
                     userRepository.findByEmailAndTenantId(

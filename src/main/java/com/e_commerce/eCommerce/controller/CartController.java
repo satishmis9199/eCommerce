@@ -4,6 +4,7 @@ import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.entity.AddToCartRequestDto;
 import com.e_commerce.eCommerce.service.CartsService;
 import com.e_commerce.eCommerce.service.CustomUserDetail;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -145,9 +146,9 @@ public class CartController {
     }
 
     @PostMapping("/u1/v1/payments/verify")
-    public ResponseEntity<ApiResponse<?>> verifyPayment(@RequestBody VerifyPaymentRequestDto verifyPaymentRequestDto) {
+    public ResponseEntity<ApiResponse<?>> verifyPayment(@RequestBody VerifyPaymentRequestDto verifyPaymentRequestDto, HttpServletRequest request) {
         try {
-            cartService.verifyOrderPayment(verifyPaymentRequestDto);
+            cartService.verifyOrderPayment(verifyPaymentRequestDto,request);
             return ResponseEntity.status(HttpStatus.CREATED).body(
                     new ApiResponse<>(
                             true,

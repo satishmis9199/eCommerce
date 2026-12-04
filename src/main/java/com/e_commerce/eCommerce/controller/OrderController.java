@@ -84,7 +84,7 @@ public class OrderController {
     @RequiresFeature("ORDER_MANAGEMENT")
     public ResponseEntity<ApiResponse<OrderTrackingResponseDto>> getTrackingDetail(@AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable String orderId) {
         try {
-            OrderTrackingResponseDto orderResponseDto = orderService.getTracking(userDetail, orderId);
+            OrderTrackingResponseDto orderResponseDto = orderService.getTracking(orderId);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(
                             new ApiResponse<>(
@@ -192,4 +192,7 @@ public class OrderController {
                     );
         }
     }
+
+
+
 }
