@@ -119,10 +119,10 @@ public class CartController {
     }
 
     @PostMapping("/u1/v1/checkout")
-    public ResponseEntity<ApiResponse<CheckoutResponseDTO>> doCheckOut(@AuthenticationPrincipal CustomUserDetail userDetail, @RequestBody CheckoutRequestDTO checkoutRequestDTO) {
+    public ResponseEntity<ApiResponse<CheckoutResponseDTO>> doCheckOut(@AuthenticationPrincipal CustomUserDetail userDetail, @RequestBody CheckoutRequestDTO checkoutRequestDTO,HttpServletRequest request) {
 
         try {
-            CheckoutResponseDTO checkoutResponseDTO = cartService.placeOrder(userDetail, checkoutRequestDTO);
+            CheckoutResponseDTO checkoutResponseDTO = cartService.placeOrder(userDetail, checkoutRequestDTO,request);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(
                             new ApiResponse<>(
