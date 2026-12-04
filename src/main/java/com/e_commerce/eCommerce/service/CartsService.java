@@ -613,7 +613,7 @@ public class CartsService {
                         "orderDate",savedOrder.getCreatedAt(),
                         "paymentMethod", savedOrder.getPaymentMethod(),
                         "paymentStatus", savedOrder.getPaymentStatus(),
-                        "email","",
+                        "email","nN",
                         "orderTrackingUrl",link
                 ))
                 .build();
