@@ -203,9 +203,6 @@ public class EmailConfigService {
             VendorEmailConfigurationRequestDto request,
             CustomUserDetail userDetail,
             String tenantId) {
-
-        log.info("========== UPDATE EMAIL CONFIG STARTED ==========");
-
         try {
             if (userDetail == null) {
                 throw new InvalidStateException("User Not Found");
@@ -228,8 +225,7 @@ public class EmailConfigService {
                                     )
                             );
 
-            log.info("Existing email configuration found. ID: {}",
-                    configuration.getId());
+
 
             configuration.setEmailConfig(request.getEmailConfig());
             configuration.setEmailAddress(request.getEmailAddress());
@@ -248,16 +244,14 @@ public class EmailConfigService {
 
             vendorEmailConfigurationRepo.save(configuration);
 
-            log.info("Email configuration updated successfully for tenant: {}",
-                    tenantId);
 
-            log.info("========== UPDATE EMAIL CONFIG COMPLETED ==========");
+
 
         } catch (EmailConfigDoesNotExistException |
                  TenantNoFoundException |
                  InvalidStateException ex) {
 
-            log.warn("Email configuration update failed: {}", ex.getMessage());
+            log.error("Email configuration update failed: {}", ex.getMessage());
             throw ex;
 
         } catch (Exception ex) {

@@ -135,11 +135,8 @@ public class EmailService {
 
         if (request.getTemplateName() != null
                 && !request.getTemplateName().isBlank()) {
-
             Context context = new Context();
-
-            Map<String, Object> variables =
-                    request.getTemplateVariables();
+            Map<String, Object> variables =request.getTemplateVariables();
 
             if (variables != null && !variables.isEmpty()) {
                 context.setVariables(variables);

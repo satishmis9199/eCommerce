@@ -42,19 +42,17 @@ public class Order {
 
     @Column(name = "payment_collected_by")
     private Long paymentCollectedBy;
-
     @Column(name = "payment_collected_amount", precision = 12, scale = 2)
     private BigDecimal paymentCollectedAmount;
-
     @Enumerated(EnumType.STRING)
     private OrderStatus orderStatus;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ReturnStatus returnStatus = ReturnStatus.NONE;
-
     @Column(precision = 12, scale = 2)
     private BigDecimal subtotal;
-
+    @Column(name = "payment_mode")
+    private String paymentMode;
     @Column(precision = 12, scale = 2)
     private BigDecimal discount;
 

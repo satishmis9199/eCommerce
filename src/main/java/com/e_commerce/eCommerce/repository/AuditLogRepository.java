@@ -12,8 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 public interface AuditLogRepository extends JpaRepository<EvaluationAuditTrail, Long> {
-
-    // Delete every record created on a given day (pass start-of-day / start-of-next-day)
     @Modifying
     @Transactional
     @Query("DELETE FROM EvaluationAuditTrail e WHERE e.createdAt >= :dayStart AND e.createdAt < :dayEnd")
@@ -24,7 +22,6 @@ public interface AuditLogRepository extends JpaRepository<EvaluationAuditTrail, 
     @Transactional
     @Query("DELETE FROM EvaluationAuditTrail e")
     int deleteAllRecords();
-
     @Query("""
         SELECT e FROM EvaluationAuditTrail e
         WHERE (:userId IS NULL OR e.userId = :userId)
