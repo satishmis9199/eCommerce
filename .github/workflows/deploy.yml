@@ -1,3 +1,4 @@
+
 name: Deploy ECommerce to AWS
 
 on:
@@ -10,9 +11,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Checkout source code
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 2. Setup Java 17
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
@@ -20,33 +23,93 @@ jobs:
           java-version: '17'
           cache: maven
 
+      # 3. Build application and verify compilation
       - name: Build application
         run: |
           chmod +x mvnw
           ./mvnw clean package -DskipTests
 
+      # 4. Deploy application to EC2
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.2.2
+
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
+
+          timeout: 30s
+          command_timeout: 20m
+
           script: |
+            set -e
+
+            echo "========== DEPLOYMENT STARTED =========="
+
+            # Go to project directory
             cd ~/eCommerce
 
-            git pull origin main
+            # Pull latest code
+            echo "Pulling latest code from GitHub..."
+            git pull --ff-only origin main
 
+            # Build latest JAR
+            echo "Building Spring Boot application..."
+            chmod +x mvnw
             ./mvnw clean package -DskipTests
 
-            docker build -t ecommerce-app .
+            # Build Docker image
+            echo "Building Docker image..."
+            sudo docker build -t ecommerce-app:latest .
 
-            docker rm -f ecommerce-app ecommerce-container 2>/dev/null || true
+            # Verify environment file
+            echo "Checking environment file..."
+            test -f /etc/ecommerce.env
 
-            docker run -d \
+            # Remove old containers
+            echo "Removing old containers..."
+            sudo docker rm -f ecommerce-app ecommerce-container 2>/dev/null || true
+
+            # Start new container
+            echo "Starting new container..."
+
+            sudo docker run -d \
               --name ecommerce-container \
               --restart unless-stopped \
               --network host \
               --env-file /etc/ecommerce.env \
-              ecommerce-app
+              ecommerce-app:latest
 
-            docker ps
+            # Wait for application startup
+            echo "Waiting for application..."
+            sleep 10
+
+            # Verify container status
+            echo "Checking container status..."
+            sudo docker ps -a
+
+            # Check HTTP response
+            echo "Checking application response..."
+
+            for i in $(seq 1 15); do
+              HTTP_CODE=$(curl -sS -o /dev/null \
+                -w "%{http_code}" \
+                --max-time 5 \
+                http://127.0.0.1:8080/ || true)
+
+              if [[ "$HTTP_CODE" =~ ^[23][0-9][0-9]$ ]]; then
+                echo "Application responding. HTTP: $HTTP_CODE"
+                break
+              fi
+
+              echo "Waiting for application... Attempt $i"
+              sleep 2
+            done
+
+            # Print application logs
+            echo "========== APPLICATION LOGS =========="
+            sudo docker logs --tail 80 ecommerce-container
+
+            # Final container status
+            echo "========== DEPLOYMENT COMPLETED =========="
+            sudo docker ps
