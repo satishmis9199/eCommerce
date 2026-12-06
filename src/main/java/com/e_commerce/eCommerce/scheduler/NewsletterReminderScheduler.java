@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
-//@Profile("prod")
+@Profile("prod")
 @RequiredArgsConstructor
 public class NewsletterReminderScheduler {
     private final AtomicBoolean locks=new AtomicBoolean(false);
@@ -40,8 +40,7 @@ public class NewsletterReminderScheduler {
     private static final int MIN_GAP_BETWEEN_REMINDERS_DAYS = 5;
 
 
-    @Scheduled(cron = "* * * * * *", zone = "Asia/Kolkata")
-    public void runInactiveSubscriberReminders() {
+    @Scheduled(cron = "0 0 10 */5 * *", zone = "Asia/Kolkata")    public void runInactiveSubscriberReminders() {
         if (!locks.compareAndSet(false, true)) {
             log.info("Previous Job Is Still Executing");
             return;
