@@ -14,13 +14,7 @@ public final class UploadDtos {
     ) {
     }
 
-    public record InitiateResponse(
-            String uploadId,
-            String objectKey,
-            long partSize,
-            int totalParts
-    ) {
-    }
+
 
     public record PartUrlResponse(
             int partNumber,

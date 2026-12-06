@@ -600,24 +600,25 @@ public class CartsService {
                 "New Order Received",
                 "Order #" + savedOrder.getId() + " has been received."
         );
-        String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
-
-        EmailRequestDto emailRequest = EmailRequestDto.builder()
-                .to(user.getEmail())
-                .subject("Your Order Has Been Successfully Placed – Order Confirmation")
-                .templateName("order-confirmstion")
-                .templateVariables(Map.of(
-                        "tenantName", vendor.getFirstName(),
-                        "customerName", user.getFirstName(),
-                        "orderId", savedOrder.getOrderNumber(),
-                        "orderDate",savedOrder.getCreatedAt(),
-                        "paymentMethod", savedOrder.getPaymentMethod(),
-                        "paymentStatus", savedOrder.getPaymentStatus(),
-                        "email","nN",
-                        "orderTrackingUrl",link
-                ))
-                .build();
-        emailService.sendEmailAsync(emailRequest,tenantId);
+       if(user.isEmailNotified()){
+           String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
+           EmailRequestDto emailRequest = EmailRequestDto.builder()
+                   .to(user.getEmail())
+                   .subject("Your Order Has Been Successfully Placed – Order Confirmation")
+                   .templateName("order-confirmstion")
+                   .templateVariables(Map.of(
+                           "tenantName", vendor.getFirstName(),
+                           "customerName", user.getFirstName(),
+                           "orderId", savedOrder.getOrderNumber(),
+                           "orderDate",savedOrder.getCreatedAt(),
+                           "paymentMethod", savedOrder.getPaymentMethod(),
+                           "paymentStatus", savedOrder.getPaymentStatus(),
+                           "email","nN",
+                           "orderTrackingUrl",link
+                   ))
+                   .build();
+           emailService.sendEmailAsync(emailRequest,tenantId);
+       }
 
         return CheckoutResponseDTO.builder()
                 .orderId(savedOrder.getId())
@@ -738,7 +739,9 @@ public class CartsService {
         }
         Order savedOrder= orderRepository.save(order);
         boolean reduction=reduceQuantity(savedOrder,tenantId);
-        sendOrdersNotification(user,savedOrder, GlobalConstants.orderPlacedTemaplate,GlobalConstants.orderPlacedSubject,tenantId,request);
+        if(user.isEmailNotified()){
+            sendOrdersNotification(user,savedOrder, GlobalConstants.orderPlacedTemaplate,GlobalConstants.orderPlacedSubject,tenantId,request);
+        }
     }
 
     private void sendOrdersNotification(User user, Order savedOrder,String templateName,String subject,String tenantId,HttpServletRequest request) {

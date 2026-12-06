@@ -52,19 +52,19 @@ public class VendorGalleryController {
     }
 
     @PatchMapping("/status")
-    public ApiResponse<Void> status(@Valid @RequestBody GalleryStatusDto dto) {
+    public ApiResponse<?> status(@Valid @RequestBody GalleryStatusDto dto) {
         service.setActive(tenant(), dto.getId(), dto.getActive());
         return new ApiResponse<>(true, "Status updated", null);
     }
     @RequiresFeature("MEDIA_GALLERY")
     @PatchMapping("/reorder")
-    public ApiResponse<Void> reorder(@Valid @RequestBody GalleryReorderDto dto) {
+    public ApiResponse<?> reorder(@Valid @RequestBody GalleryReorderDto dto) {
         service.reorder(tenant(), dto.getOrderedIds());
         return new ApiResponse<>(true, "Order saved", null);
     }
     @RequiresFeature("MEDIA_GALLERY")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    public ApiResponse<?> delete(@PathVariable Long id) {
         service.delete(tenant(), id);
         return new ApiResponse<>(true, "Media deleted successfully", null);
     }
@@ -73,7 +73,6 @@ public class VendorGalleryController {
         return TenantContext.getTenantId();
     }
 
-    // UploadController me bhi getId() String.valueOf se use hota hai, isliye type-safe tareeqa
     private Long vendorId(CustomUserDetail user) {
         return Long.parseLong(String.valueOf(user.getId()));
     }

@@ -1,5 +1,6 @@
 package com.e_commerce.eCommerce.controller;
 
+import com.e_commerce.eCommerce.CustomAnnotation.RequiresFeature;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.ApiResponse;
 import com.e_commerce.eCommerce.dto.request.VendorEmailConfigurationRequestDto;
@@ -19,9 +20,10 @@ import java.util.Map;
 @RestController
 @AllArgsConstructor
 @Slf4j
+
 public class EmailConfigController {
     private final EmailConfigService emailConfigService;
-
+    @RequiresFeature("EMAIL_CONFIG")
     @GetMapping("/vendor/s1/v1/email-config")
     public ResponseEntity<ApiResponse<VendorEmailConfigurationResponseDto>> vendorEnailConfig(@AuthenticationPrincipal CustomUserDetail userDetail){
         String tenantId= TenantContext.getTenantId();
@@ -38,6 +40,7 @@ public class EmailConfigController {
                                 )
                 );
     }
+    @RequiresFeature("EMAIL_CONFIG")
     @PostMapping("/vendor/s1/v1/email-config/test-connection")
     public ResponseEntity<ApiResponse<?>> testConnecction(@AuthenticationPrincipal CustomUserDetail userDetail){
         String tenantId= TenantContext.getTenantId();
@@ -53,6 +56,7 @@ public class EmailConfigController {
                                 )
                 );
     }
+    @RequiresFeature("EMAIL_CONFIG")
     @PostMapping("/vendor/s1/v1/email-config")
     public ResponseEntity<ApiResponse<Void>> saveVendorEmailConfig(
             @RequestBody VendorEmailConfigurationRequestDto request,
@@ -70,6 +74,7 @@ public class EmailConfigController {
                         null
                 ));
     }
+    @RequiresFeature("EMAIL_CONFIG")
     @PutMapping("/vendor/s1/v1/email-config")
     public ResponseEntity<ApiResponse<Void>> updateVendorEmailConfig(
             @RequestBody VendorEmailConfigurationRequestDto request,
@@ -91,6 +96,7 @@ public class EmailConfigController {
                 )
         );
     }
+    @RequiresFeature("EMAIL_CONFIG")
     @PatchMapping("/vendor/s1/v1/email-config/status")
     public ResponseEntity<ApiResponse<?>> disableConfig(@AuthenticationPrincipal CustomUserDetail userDetail, @RequestBody Map<String,Boolean> map){
         String messsage=emailConfigService.disableConfig(userDetail,map);

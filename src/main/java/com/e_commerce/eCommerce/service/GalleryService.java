@@ -48,7 +48,6 @@ public class GalleryService {
                 .build();
         apply(item, dto);
         GalleryItem saved = repo.save(item);
-        log.info("Gallery item {} created (tenant {})", saved.getId(), tenantId);
         return toDto(saved);
     }
 
@@ -86,7 +85,6 @@ public class GalleryService {
         find(tenantId, id).setDeleted(true);      // soft delete
     }
 
-    /* ===================== PUBLIC (storefront) ===================== */
 
     @Transactional(readOnly = true)
     public Page<GalleryResponseDto> getPublic(String tenantId, MediaType type, String category, int page, int size) {
@@ -103,8 +101,6 @@ public class GalleryService {
         }
         return toDto(item);
     }
-
-    /* ===================== helpers ===================== */
 
     private GalleryItem find(String tenantId, Long id) {
         return repo.findByIdAndTenantIdAndDeletedFalse(id, tenantId)
@@ -131,7 +127,6 @@ public class GalleryService {
         }
     }
 
-    // https link ya R2 ka relative key (jaise "gallery/abc/video.mp4"). javascript:, data:, http: sab reject.
     private boolean isSafeRef(String v) {
         if (v.regionMatches(true, 0, "https://", 0, 8)) {
             try {

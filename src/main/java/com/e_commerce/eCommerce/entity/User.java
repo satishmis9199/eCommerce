@@ -63,7 +63,6 @@ public class User {
     @Column(name = "dual_authentication", nullable = false)
     @ColumnDefault("0")
     private Boolean dualAuthentication = false;
-
     @Column(
             name = "google_id",
             nullable = true,

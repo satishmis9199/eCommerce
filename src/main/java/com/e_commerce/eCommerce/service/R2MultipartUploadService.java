@@ -8,6 +8,7 @@ import com.e_commerce.eCommerce.entity.FileUploadPart;
 import com.e_commerce.eCommerce.enums.FileUploadStatus;
 import com.e_commerce.eCommerce.repository.FileUploadRepository;
 import com.e_commerce.eCommerce.repository.FileUploadPartRepository;
+import com.e_commerce.eCommerce.dto.request.InitiateResponse;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -85,7 +86,6 @@ public class R2MultipartUploadService {
                         "Maximum 10000 parts allowed"
                 );
             }
-
             String objectKey =
                     tenantId+"-"+foldername + UUID.randomUUID() + "/" + fileName;
             CreateMultipartUploadResponse response =

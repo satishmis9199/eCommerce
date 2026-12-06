@@ -1,8 +1,10 @@
 package com.e_commerce.eCommerce.service;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.Optional;
 
+import kotlin.reflect.jvm.internal.impl.descriptors.Visibilities;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -155,19 +157,13 @@ public class GoogleAuthService {
             String tenantId) {
 
         try {
-
-
-
             if (tenantId == null || tenantId.isBlank()) {
 
                 throw new RuntimeException(
                         "Invalid tenant"
                 );
             }
-
             tenantId = tenantId.trim();
-
-
 
             GoogleUserInfo googleUser =
                     verifyToken(idToken);
@@ -208,8 +204,9 @@ public class GoogleAuthService {
                     );
 
             if (existingUser.isPresent()) {
-
                 User user = existingUser.get();
+                user.setLastLoginTime(LocalDateTime.now());
+                userRepository.save(user);
 
                 return user;
             }

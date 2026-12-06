@@ -185,6 +185,7 @@ public class UserAuthService {
         if (isGoogleUser) {
 
             user.setPassword(null);
+            user.setLastLoginTime(LocalDateTime.now());
             user.setGoogleId(googleId.trim());
             user.setAuthProvider("GOOGLE");
 

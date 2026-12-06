@@ -768,8 +768,7 @@
                 <li data-page="tickets"><a href="#"><i class="fa-solid fa-headset"></i><span>Support Tickets</span><span
                         class="badge-pill" id="ticketsBadge" style="background:var(--orange);">0</span></a></li>
 
-                <li data-page="tickets"><a href="/vendor/u1/v2/email-config"><i class="fa-solid fa-headset"></i><span>Email Setting</span><span
-                        class="badge-pill"  style="background:var(--orange);">0</span></a></li>
+                <li data-page="emailConfig" id="navEmailConfig"><a href="/vendor/u1/v2/email-config"><i class="fa-solid fa-envelope"></i><span>Email Setting</span></a></li>
             </ul>
             <p class="menu-label">Account</p>
             <ul>
@@ -9303,6 +9302,8 @@ function renderProducts(list = productList) {
         SHOP_HISTORY:         { pages: ['shopHistory'],     selectors: [] },
         // ---- Media Gallery (photos & videos) ----
         MEDIA_GALLERY:        { pages: ['mediaGallery'],    selectors: [] },
+        // ---- Email Setting (real link, so gated by selector) ----
+        EMAIL_CONFIG:         { pages: [], selectors: ['#navEmailConfig'] },
         // ---- sections inside the Overview page ----
         SALES_REPORT:         { pages: [], selectors: ['#salesReportSection'] },
         ANALYTICS:            { pages: [], selectors: ['.analytics-section'] },
