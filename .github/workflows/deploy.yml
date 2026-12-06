@@ -40,7 +40,7 @@ jobs:
 
             docker build -t ecommerce-app .
 
-            docker rm -f ecommerce-container 2>/dev/null || true
+            docker rm -f ecommerce-app ecommerce-container 2>/dev/null || true
 
             docker run -d \
               --name ecommerce-container \
