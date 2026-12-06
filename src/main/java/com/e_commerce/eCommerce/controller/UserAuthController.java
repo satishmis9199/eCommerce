@@ -227,7 +227,7 @@ public class UserAuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of(
                             "success", false,
-                            "message", "Invalid email or password."
+                            "message", "Invalid email or password..."
                     ));
 
         } catch (Exception ex) {
