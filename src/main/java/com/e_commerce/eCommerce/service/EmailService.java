@@ -282,7 +282,6 @@ public class EmailService {
                         lastLoginAt,
                         LocalDateTime.now()
                 );
-
                 Map<String, Object> variables = new HashMap<>();
 
                 variables.put("userName", userName);

@@ -158,7 +158,6 @@ public class CaffeineConfig {
 
     @Bean("vendorOtpCache")
     public Cache<String, String> vendorOtpCache() {
-
         return Caffeine.newBuilder()
                 .expireAfterWrite(Duration.ofMinutes(2))
                 .maximumSize(10000)

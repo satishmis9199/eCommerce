@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -111,4 +112,14 @@ public interface UserRepos extends JpaRepository<User, Long> {
     );
 
     Optional <User> findByIdAndActive(Long id, boolean b);
+    @Modifying
+    @Query("""
+    UPDATE User u
+    SET u.lastRemainderAt = :currentTime
+    WHERE u.id IN :userIds
+""")
+    int updateLastReminderTime(
+            @Param("userIds") Set<Long> userIds,
+            @Param("currentTime") LocalDateTime currentTime
+    );
 }
