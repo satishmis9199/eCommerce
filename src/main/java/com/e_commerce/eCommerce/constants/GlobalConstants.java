@@ -13,6 +13,9 @@ public final class GlobalConstants {
     public static final String orderPlacedSubject="Your Order Has Been Successfully Placed – Order Confirmation";
     private static final String VENDOR_REQUEST_PENDING =
             "Your vendor request has been submitted successfully.";
+    public static final String INACTIVE_LOGIN="email/inactive-user-reminder.html";
+    public static final int MIN_GAP_BETWEEN_REMINDERS_DAYS = 5;
+
 
     private static final String VENDOR_REQUEST_CONTACTED =
             "Our team has contacted you and your request is being processed.";
