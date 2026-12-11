@@ -413,9 +413,164 @@
           .festive-overlay{padding:12px;}
           .festive-modal{max-width:100%;max-height:92vh;border-radius:22px;}
         }
+
+        /* =====================================================================
+           WELCOME INTRO
+           Shown on every page open / refresh, before the page appears.
+        ===================================================================== */
+        #welcomeIntro{
+          --wi-accent:#3B82F6;
+          position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;
+          background:#05070a;
+          background:radial-gradient(60% 50% at 50% 45%,color-mix(in srgb,var(--wi-accent) 22%,transparent),transparent 70%),#05070a;
+          color:#fff;text-align:center;
+          clip-path:inset(0 0 0 0);transition:clip-path .85s cubic-bezier(.76,0,.24,1);
+        }
+        #welcomeIntro[hidden]{display:none;}
+        .wi-box{display:flex;flex-direction:column;align-items:center;max-width:min(92vw,900px);transition:opacity .45s,transform .6s;}
+        .wi-logo{
+          width:72px;height:72px;border-radius:20px;background:var(--wi-accent);overflow:hidden;
+          display:grid;place-items:center;font:700 30px var(--font-display);color:#fff;
+          opacity:0;transform:scale(.6);animation:wiPop .6s cubic-bezier(.2,.8,.3,1.3) .15s forwards;
+          box-shadow:0 18px 50px rgba(0,0,0,.45);
+        }
+        .wi-logo img{width:100%;height:100%;object-fit:cover;}
+        .wi-hello{margin-top:26px;font:500 clamp(15px,2.2vw,19px) var(--font-body);color:#B9C3D0;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s;}
+        .wi-name{margin-top:8px;font:600 clamp(36px,7.5vw,88px)/1.08 var(--font-display);letter-spacing:-.025em;color:#fff;}
+        .wi-w{display:inline-block;white-space:nowrap;}
+        .wi-c{display:inline-block;opacity:0;transform:translateY(.45em);filter:blur(6px);animation:wiChar .55s cubic-bezier(.2,.7,.2,1) forwards;}
+        .wi-tag{margin-top:14px;font-size:15px;line-height:1.5;color:#8B96A5;max-width:520px;opacity:0;transition:opacity .6s .5s;}
+        .wi-line{margin-top:28px;height:2px;width:min(260px,60vw);background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden;}
+        .wi-line i{display:block;height:100%;background:var(--wi-accent);transform:scaleX(0);transform-origin:left;transition:transform 1.6s linear;}
+        .named .wi-hello{opacity:1;transform:none;}
+        .named .wi-tag{opacity:1;}
+        .named .wi-line i{transform:scaleX(1);}
+        .wi-skip{
+          position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));
+          background:transparent;color:#8B96A5;border:1px solid rgba(255,255,255,.18);border-radius:999px;
+          padding:8px 16px;font:500 13px var(--font-body);cursor:pointer;transition:color .15s,border-color .15s;
+        }
+        .wi-skip:hover{color:#fff;border-color:rgba(255,255,255,.45);}
+        .wi-skip:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+        #welcomeIntro.leaving{clip-path:inset(0 0 100% 0);}
+        #welcomeIntro.leaving .wi-box{opacity:0;transform:translateY(-30px);}
+        @keyframes wiPop{to{opacity:1;transform:none;}}
+        @keyframes wiChar{to{opacity:1;transform:none;filter:none;}}
+
+        /* page waits behind the intro */
+        html.intro-on,html.intro-on body{overflow:hidden;}
+        html.intro-on .hero-inner > *,html.intro-on .hero-bg{animation-play-state:paused!important;}
+        html.intro-on .festive-overlay{visibility:hidden;}
+
+        @media (prefers-reduced-motion:reduce){
+          #welcomeIntro{transition:opacity .4s;}
+          #welcomeIntro.leaving{clip-path:none;opacity:0;}
+          .wi-logo,.wi-c{animation:none;opacity:1;transform:none;filter:none;}
+          .wi-line i{transition:none;}
+        }
     </style>
 </head>
 <body>
+
+<!-- ================= WELCOME INTRO (must stay first in <body>) ================= -->
+<div id="welcomeIntro" hidden role="dialog" aria-label="Welcome">
+    <div class="wi-box">
+        <div class="wi-logo" id="wiLogo" aria-hidden="true"></div>
+        <p class="wi-hello">Welcome to</p>
+        <h2 class="wi-name" id="wiName"></h2>
+        <p class="wi-tag" id="wiTag"></p>
+        <div class="wi-line" aria-hidden="true"><i id="wiBar"></i></div>
+    </div>
+    <button type="button" class="wi-skip" id="wiSkip">Skip</button>
+</div>
+<script>
+    (function(){
+      "use strict";
+      // Shows on every page open / refresh.
+      var el = document.getElementById("welcomeIntro");
+
+      var root = document.documentElement;
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var start = Date.now(), named = false, done = false, timers = [];
+      root.classList.add("intro-on");
+      el.hidden = false;
+
+      function later(fn, ms){ timers.push(setTimeout(fn, ms)); }
+      function graphemes(s){
+        if (window.Intl && Intl.Segmenter){
+          return Array.from(new Intl.Segmenter(undefined, { granularity:"grapheme" }).segment(s), function(x){ return x.segment; });
+        }
+        return Array.from(s);
+      }
+
+      function showName(info){
+        if (named || done) return;
+        named = true; info = info || {};
+        var name = (info.name || "Our Store").trim();
+        var initial = name.charAt(0).toUpperCase();
+        if (info.color) el.style.setProperty("--wi-accent", info.color);
+
+        var logo = document.getElementById("wiLogo");
+        if (info.logo){
+          var img = new Image();
+          img.alt = "";
+          img.onerror = function(){ logo.textContent = initial; };
+          img.src = info.logo;
+          logo.appendChild(img);
+        } else {
+          logo.textContent = initial;
+        }
+
+        var nameEl = document.getElementById("wiName");
+        nameEl.setAttribute("aria-label", name);
+        var i = 0, step = Math.min(45, 900 / Math.max(1, name.length));
+        name.split(/\s+/).forEach(function(word, wi){
+          if (wi) nameEl.appendChild(document.createTextNode(" "));
+          var w = document.createElement("span");
+          w.className = "wi-w"; w.setAttribute("aria-hidden", "true");
+          graphemes(word).forEach(function(ch){
+            var c = document.createElement("span");
+            c.className = "wi-c"; c.textContent = ch;
+            c.style.animationDelay = (i++ * step) + "ms";
+            w.appendChild(c);
+          });
+          nameEl.appendChild(w);
+        });
+
+        if (info.tagline) document.getElementById("wiTag").textContent = info.tagline;
+
+        var hold = reduce ? 1000 : Math.max(1600, i * step + 1200);
+        document.getElementById("wiBar").style.transitionDuration = hold + "ms";
+        requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("named"); }); });
+        later(finish, hold + 150);
+      }
+
+      function finish(){
+        if (done) return;
+        done = true;
+        timers.forEach(clearTimeout);
+        el.classList.add("leaving");
+        root.classList.remove("intro-on");   // hero animations start as the curtain lifts
+        setTimeout(function(){
+          el.remove();
+          window.dispatchEvent(new Event("welcome:done"));
+        }, reduce ? 450 : 900);
+      }
+
+      // Fired by renderStoreInfo / showHeroError in the main script below
+      window.addEventListener("store:ready", function(e){
+        var wait = Math.max(0, 550 - (Date.now() - start)); // let the logo pop first
+        setTimeout(function(){ showName(e.detail); }, wait);
+      });
+      later(function(){ showName(null); }, 2200); // API slow → continue anyway
+      later(finish, 7000);                         // hard safety limit
+
+      document.getElementById("wiSkip").addEventListener("click", finish);
+      document.addEventListener("keydown", function(e){
+        if (e.key === "Escape" && !done) finish();
+      });
+    })();
+</script>
 
 <!-- ================= HEADER ================= -->
 <header>
@@ -770,6 +925,14 @@
 
         // Festival banner is loaded independently from its own endpoint
         // (see loadFestivalBanner below) — /store/info no longer drives it.
+
+        // Hand the store details to the welcome intro (if it's showing)
+        window.dispatchEvent(new CustomEvent("store:ready", { detail: {
+          name: vendor.storeName,
+          logo: vendor.logoUrl ? getImageUrl(vendor.logoUrl) : "",
+          tagline: vendor.tagline,
+          color: vendor.themeColor
+        }}));
       }
 
       function showHeroError(message){
@@ -793,6 +956,9 @@
 
         // Festival banner flow is fully independent of
         // store info now — it runs regardless via loadFestivalBanner().
+
+        // Let the welcome intro continue with the generic name
+        window.dispatchEvent(new CustomEvent("store:ready", { detail: {} }));
       }
 
       async function loadAll(){
@@ -841,6 +1007,8 @@
              - Triggered from loadFestivalBanner() on page load, in
                parallel with /store/info — never waits on it, never
                blocks it, and a failure here never breaks the page.
+             - While the welcome intro is on screen the popup is
+               kept hidden (html.intro-on) and appears right after it.
       ----------------------------------------------------------------- */
       const FESTIVE_HIDE_KEY = "festivePopupHideUntil";
       const FESTIVE_HIDE_MS = 24 * 60 * 60 * 1000; // 24h

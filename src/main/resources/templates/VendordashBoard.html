@@ -628,6 +628,65 @@
 .mg-or{display:block;margin:12px 0 6px;color:var(--text-muted)}
 #mgUrl{width:100%}
 .feature-hidden{display:none !important;}
+
+/* ============================================================
+   MOBILE FIX — page shake / hang (sirf mobile & touch par asar)
+============================================================ */
+/* 1. Shake ki asli wajah: chaudi table poore page ko faila deti thi */
+.content,.dashboard-body,.page-section,.table-card,.analytics-card,.panel-card,.settings-content{min-width:0;}
+.chart-box{position:relative;min-width:0;}
+
+/* 2. Touch screen par hover "chipak" kar card hilata hai */
+@media (hover:none){
+  .dashboard-card:hover,.product-card:hover,.primary-btn:hover{transform:none;}
+  button,a,li,label{-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+}
+
+@media (max-width:768px){
+  /* 3. Hang ki wajah: blur, chhupe hue overlays aur bhaari animation */
+  .overlay,.modal-overlay,.upload-loader,#loadingOverlay,.wallet-card .wallet-actions button{backdrop-filter:none;}
+  .overlay{visibility:hidden;transition:opacity .2s,visibility .2s;}
+  .overlay.show{visibility:visible;}
+  .modal-overlay{visibility:hidden;transition:opacity .2s,visibility .2s;}
+  .modal-overlay.open{visibility:visible;}
+  .modal{transition:transform .2s;max-height:90dvh;}
+  .fade-up,.settings-panel.active{animation:none;}
+  html{scroll-behavior:auto;}
+  .dashboard-card,.product-card,.primary-btn,.secondary-btn,.action-btn,.sidebar__menu li a{transition:background-color .15s,border-color .15s,color .15s;}
+  .content{transition:none;}
+  .sidebar{transition:transform .2s ease-out;}
+  .sidebar__menu,.drawer-body,.modal-body{overscroll-behavior:contain;}
+
+  .analytics-section,.dashboard-content-grid,.settings-layout,.report-panel .rp-body{grid-template-columns:minmax(0,1fr);}
+  .analytics-card{padding:16px;}
+  .chart-box{height:240px;}
+  .chart-box.status{height:280px;}
+  canvas{max-height:none;}
+
+  .notification-drawer{right:0;width:min(380px,100%);transform:translateX(100%);visibility:hidden;transition:transform .2s ease-out,visibility .2s;}
+  .notification-drawer.open{transform:none;visibility:visible;}
+  .profile-dropdown{right:12px;}
+  #toastContainer{left:12px;right:12px;bottom:12px;}
+  .toast{min-width:0;max-width:100%;}
+  .table-responsive{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+  .dashboard-footer{flex-wrap:wrap;gap:8px;padding:14px 16px;}
+  .review-pagination{flex-wrap:wrap;}
+  .mg-grid{padding:0 12px 12px;}
+  .table-actions,.review-tabs{padding-left:14px;padding-right:14px;}
+
+  /* 16px se chhota input ho to iPhone apne aap zoom kar deta hai */
+  input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea{font-size:16px !important;}
+
+  /* 4. Tables mobile par card jaisi */
+  table.m-cards,table.m-cards tbody,table.m-cards tr,table.m-cards td{display:block;width:100%;}
+  table.m-cards thead{display:none;}
+  table.m-cards tbody{padding:10px;}
+  table.m-cards tr{border:1px solid var(--border);border-radius:12px;margin-bottom:10px;padding:6px 0;}
+  table.m-cards tbody tr:last-child{border-bottom:1px solid var(--border);margin-bottom:0;}
+  table.m-cards td{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:7px 12px;text-align:right;max-width:none;overflow-wrap:anywhere;}
+  table.m-cards td[data-label]::before{content:attr(data-label);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text-muted);text-align:left;overflow-wrap:normal;}
+  table.m-cards td[colspan]{display:block;text-align:center;}
+}
     </style>
 </head>
 <body>
@@ -8555,6 +8614,21 @@ function renderProducts(list = productList) {
        CHARTS
     ============================================================ */
     let salesChart, statusChart, earningsChart;
+    // Mobile: chart apne box ki height le, animation band (kam lag)
+    const phoneView = window.matchMedia('(max-width:768px)').matches;
+    if (phoneView) {
+      Chart.defaults.maintainAspectRatio = false;
+      Chart.defaults.animation = false;
+      Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      ['salesChart','statusChart','earningsChart'].forEach(id => {
+        const canvas = document.getElementById(id);
+        if (!canvas) return;
+        const box = document.createElement('div');
+        box.className = id === 'statusChart' ? 'chart-box status' : 'chart-box';
+        canvas.replaceWith(box);
+        box.appendChild(canvas);
+      });
+    }
     const chartDefaults = {
       responsive:true,
       plugins:{ legend:{ display:false }, tooltip:{ backgroundColor:'#1e2740', titleColor:'#f0f4ff', bodyColor:'#8b95b0', borderColor:'rgba(255,255,255,0.07)', borderWidth:1, padding:12, cornerRadius:8 } },
@@ -10994,6 +11068,21 @@ async function saveMg() {
             Promise.resolve().then(saveMg).catch(e => { console.error(e); showToast('error', 'Media Gallery', e.message || String(e)); });
         });
     }
+})();
+
+// Mobile card-tables: har cell par column ka naam lagata hai
+(() => {
+    document.querySelectorAll('.page-section .table-responsive > table').forEach(table => {
+        const body = table.tBodies[0];
+        if (!body || !table.tHead) return;
+        const heads = [...table.tHead.querySelectorAll('th')].map(th => th.textContent.trim());
+        const label = () => [...body.rows].forEach(row => [...row.cells].forEach((td, i) => {
+            if (td.colSpan === 1 && heads[i] && heads[i] !== '#') td.dataset.label = heads[i];
+        }));
+        table.classList.add('m-cards');
+        label();
+        new MutationObserver(label).observe(body, { childList: true });
+    });
 })();
 </script>
 </body>

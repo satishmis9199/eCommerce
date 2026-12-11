@@ -30,17 +30,12 @@ public class AdminProductService {
     public CategoryResponseDTO createCategory(CustomUserDetail userDetail,
                                               CategoryRequestDTO categoryRequestDTO) {
         String tenanatId = TenantContext.getTenantId();
-
-
         User user = userDetail.getUser();
-
         if (categoryRepository.existsByTenantIdAndCategoryNameIgnoreCase(
                 TenantContext.getTenantId(),
                 categoryRequestDTO.getCategoryName())) {
-
             throw new RuntimeException("Category already exists.");
         }
-
         ProductCategory productCategory = ProductCategory.builder()
                 .tenantId(TenantContext.getTenantId())
                 .vendorId(user.getVendorId())
@@ -53,8 +48,6 @@ public class AdminProductService {
                 .build();
 
         ProductCategory savedCategory = categoryRepository.save(productCategory);
-
-        // Save Specifications
         if (categoryRequestDTO.getSpecifications() != null
                 && !categoryRequestDTO.getSpecifications().isEmpty()) {
 
@@ -90,18 +83,14 @@ public class AdminProductService {
     public List<CategoryResponseDTO> getAllCategory(CustomUserDetail userDetail) {
 
         User user = userDetail.getUser();
-
         String tenantId = TenantContext.getTenantId();
-
         if (!tenantId.equalsIgnoreCase(user.getTenantId())) {
             throw new RuntimeException("Invalid Tenant");
         }
-
         List<ProductCategory> productCategories =
                 categoryRepository.findAllByTenantIdAndVendorId(
                         tenantId,
                         user.getVendorId());
-
         List<CategoryResponseDTO> response = new ArrayList<>();
 
         for (ProductCategory productCategory : productCategories) {

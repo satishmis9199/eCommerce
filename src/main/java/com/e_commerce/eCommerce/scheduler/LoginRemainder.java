@@ -12,13 +12,11 @@ import com.e_commerce.eCommerce.service.AuditLogService;
 import com.e_commerce.eCommerce.service.EmailService;
 import com.e_commerce.eCommerce.service.ReminderTrackingService;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;

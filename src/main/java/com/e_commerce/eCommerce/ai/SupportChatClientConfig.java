@@ -8,12 +8,6 @@ import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-/**
- * Wires up the Spring AI ChatClient used ONLY for the storefront customer
- * support chatbot. Kept in its own config class so the AI feature stays
- * cleanly scoped and doesn't leak into unrelated parts of the app.
- */
 @Configuration
 public class SupportChatClientConfig {
 

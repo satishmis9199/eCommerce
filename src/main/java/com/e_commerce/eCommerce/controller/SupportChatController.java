@@ -24,8 +24,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class SupportChatController {
     private final ChatClient supportChatClient;
-    @RequiresFeature("SUPPORT_TICKETS")
-
+//    @RequiresFeature("CHAT_BOT")
     @PostMapping(value = "/support",consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<ChatResponseDto>> chat(
             @Valid @RequestBody ChatRequestDto request,

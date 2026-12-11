@@ -15,7 +15,6 @@ import java.util.List;
 @Component
 @AllArgsConstructor
 public class SupportAssistantTools {
-
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
     private final VendorRepository vendorRepository;
@@ -26,12 +25,10 @@ public class SupportAssistantTools {
             "Use this whenever a customer asks if a product is available, how much it costs, or if it's in stock.")
     public List<ProductSearchResult> searchProducts(
             @ToolParam(description = "Keyword or product name to search for, e.g. 'blue t-shirt'") String keyword) {
-
         String tenantId = TenantContext.getTenantId();
         if (tenantId == null || keyword == null || keyword.isBlank()) {
             return List.of();
         }
-
         List<Product> products = productRepository
                 .findTop5ByTenantIdAndStatusAndProductNameContainingIgnoreCase(
                         tenantId, ProductStatus.ACTIVE, keyword.trim());
@@ -134,9 +131,6 @@ public class SupportAssistantTools {
         }
         return dto;
     }
-
-
-
 
 
     public record ProductSearchResult(
