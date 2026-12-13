@@ -107,6 +107,17 @@
 .timeline-desc{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5;}
         @keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
 
+        /* ---------- Image states: loading shimmer -> fade-in, or failed fallback ---------- */
+        img.img-loading{
+          background:linear-gradient(90deg,#ECECE8 25%,#F5F5F2 37%,#ECECE8 63%);
+          background-size:400% 100%;
+          animation:shimmer 1.4s ease infinite;
+          color:transparent;            /* hide alt text while loading */
+        }
+        img.img-loaded{animation:imgFadeIn .35s ease;}
+        img.img-failed{object-fit:contain !important;background:var(--brand-primary-light);}
+        @keyframes imgFadeIn{from{opacity:0;}to{opacity:1;}}
+
         /* ---------- Vendor-disabled feature affordance ---------- */
         .icon-btn.feature-disabled{opacity:.35;cursor:not-allowed;}
         .icon-btn.feature-disabled .icon-badge{display:none;}
@@ -7464,6 +7475,88 @@ function renderReturnSection(track){
         renderTicketDetailHtml(panel, res.data);
       }catch(e){ /* toast already shown by apiRequest on failure */ }
     }
+
+
+    /* =====================================================================
+       IMAGE MANAGER — handles BOTH cases for every <img> on the page,
+       including ones created later (products, cart, ads, quick view…):
+         • while loading  -> shimmer skeleton, then smooth fade-in
+         • on failure     -> auto-retry twice (1.2s, 3.5s), then show the
+                             placeholder; retries again when internet returns
+    ===================================================================== */
+    (function imageManager(){
+      const RETRY_DELAYS = [1200, 3500];
+      const isReal = (src)=> src && !src.startsWith("data:") && !src.startsWith("blob:");
+
+      function track(img){
+        const src = img.getAttribute("src");
+        if (!isReal(src)) return;                       // empty / placeholder / inline: nothing to track
+        if (img.dataset.imgInit === src) return;        // already tracking this exact URL
+        img.dataset.imgInit = src;
+        img.dataset.imgOrig = src;
+        img.dataset.imgTry  = "0";
+        img.classList.remove("img-failed", "img-loaded");
+        if (img.complete && img.naturalWidth > 0){
+          img.classList.remove("img-loading");          // came from cache, already done
+        } else {
+          img.classList.add("img-loading");
+        }
+      }
+
+      // Capture phase on document: load/error don't bubble, but they can be captured here
+      // (the browser never forwards image `load` events up to window).
+      document.addEventListener("load", (e)=>{
+        const img = e.target;
+        if (!(img instanceof HTMLImageElement)) return;
+        img.classList.remove("img-loading");
+        if (!img.classList.contains("img-failed") && isReal(img.getAttribute("src"))) img.classList.add("img-loaded");
+      }, true);
+
+      document.addEventListener("error", (e)=>{
+        const img = e.target;
+        if (!(img instanceof HTMLImageElement)) return;
+        const cur = img.getAttribute("src") || "";
+        if (!isReal(cur)) return;                       // the placeholder itself — leave it alone
+        e.stopImmediatePropagation();                   // we own the fallback; skip the old inline onerror
+        const tries = Number(img.dataset.imgTry || 0);
+        const orig  = img.dataset.imgOrig || cur;
+        if (tries < RETRY_DELAYS.length){
+          img.dataset.imgTry = String(tries + 1);
+          img.classList.add("img-loading");
+          setTimeout(()=>{ img.setAttribute("src", orig); }, RETRY_DELAYS[tries]);
+        } else {
+          img.classList.remove("img-loading");
+          img.classList.add("img-failed");
+          img.setAttribute("src", IMG_PLACEHOLDER);
+        }
+      }, true);
+
+      // Internet came back -> give every failed image another go.
+      window.addEventListener("online", ()=>{
+        document.querySelectorAll("img.img-failed").forEach(img=>{
+          const orig = img.dataset.imgOrig;
+          if (!orig) return;
+          img.dataset.imgTry = "0";
+          img.classList.remove("img-failed");
+          img.classList.add("img-loading");
+          img.setAttribute("src", orig);
+        });
+      });
+
+      // Pick up images added (or whose src changes) after page load.
+      new MutationObserver((muts)=>{
+        muts.forEach(m=>{
+          if (m.type === "attributes"){ if (m.target.tagName === "IMG") track(m.target); return; }
+          m.addedNodes.forEach(n=>{
+            if (n.nodeType !== 1) return;
+            if (n.tagName === "IMG") track(n);
+            else if (n.querySelectorAll) n.querySelectorAll("img").forEach(track);
+          });
+        });
+      }).observe(document.documentElement, { childList:true, subtree:true, attributes:true, attributeFilter:["src"] });
+
+      document.querySelectorAll("img").forEach(track);
+    })();
 
     init();
 </script>
