@@ -327,12 +327,15 @@ public class UserDashBoardService {
             productCardResponseDTO.setProductId(product.getId());
             productCardResponseDTO.setName(product.getProductName());
             productCardResponseDTO.setBusinessName(v1.getBussinessName());
+            String image=product.getProductImage();
+            if (image != null && !image.isBlank()) {
+                productCardResponseDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
 
-            productCardResponseDTO.setImage(
-                    r2Properties.getPublicUrl()
-                            + "/"
-                            + product.getProductImage()
-            );
 
             productCardResponseDTO.setBrand(v1.getStoreName());
             productCardResponseDTO.setRating(4.4);
@@ -547,7 +550,14 @@ public class UserDashBoardService {
             productCardResponseDTO.setProductId(product.getId());
             productCardResponseDTO.setName(product.getProductName());
             productCardResponseDTO.setBusinessName(v1.getBussinessName());
-            productCardResponseDTO.setImage(r2Properties.getPublicUrl() + "/" + product.getProductImage());
+            String image=product.getProductImage();
+            if (image != null && !image.isBlank()) {
+                productCardResponseDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
             productCardResponseDTO.setBrand(v1.getStoreName());
             productCardResponseDTO.setRating(4.4);
             productCardResponseDTO.setReviewCount(1200);
@@ -594,7 +604,14 @@ public class UserDashBoardService {
             productCardResponseDTO.setProductId(product.getId());
             productCardResponseDTO.setName(product.getProductName());
             productCardResponseDTO.setBusinessName(v1.getBussinessName());
-            productCardResponseDTO.setImage(r2Properties.getPublicUrl() + "/" + product.getProductImage());
+            String image=product.getProductImage();
+            if (image != null && !image.isBlank()) {
+                productCardResponseDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
             productCardResponseDTO.setBrand(v1.getStoreName());
             productCardResponseDTO.setRating(4.4);
             productCardResponseDTO.setReviewCount(1200);
@@ -641,7 +658,14 @@ public class UserDashBoardService {
             productCardResponseDTO.setProductId(product.getId());
             productCardResponseDTO.setName(product.getProductName());
             productCardResponseDTO.setBusinessName(v1.getBussinessName());
-            productCardResponseDTO.setImage(r2Properties.getPublicUrl() + "/" + product.getProductImage());
+            String image=product.getProductImage();
+            if (image != null && !image.isBlank()) {
+                productCardResponseDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
             productCardResponseDTO.setBrand(v1.getStoreName());
             productCardResponseDTO.setRating(4.4);
             productCardResponseDTO.setReviewCount(1200);

@@ -790,7 +790,6 @@ public class ProductService {
         FlashSaleDashBoardResponseDTO flashSaleDashBoardResponseDTO = new FlashSaleDashBoardResponseDTO();
 
         if (tenantId == null) {
-
             throw new TenantNoFoundException("Invalid tenant.");
         }
         Vendor vendor = vendorRepository.findByTenantId(tenantId).orElseThrow(() -> {
