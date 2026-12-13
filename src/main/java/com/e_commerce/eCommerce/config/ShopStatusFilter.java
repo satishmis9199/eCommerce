@@ -42,7 +42,8 @@ public class ShopStatusFilter extends OncePerRequestFilter {
                 uri.startsWith("/u1/v1/checkout")
                         || uri.startsWith("/u1/v1/orders")
                         || uri.startsWith("/home1.html")
-                        || uri.startsWith("/home.html");
+                        || uri.startsWith("/home.html")
+                        || uri.startsWith("/kirana-shop.html");
 
         if (!shouldCheckShopStatus) {
             filterChain.doFilter(request, response);
