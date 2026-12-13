@@ -13,4 +13,5 @@ public class ReportAuditEvenet {
     public Long userid;
     public final ReportType reportType;
     public final String fileType;
+    private String remarks;
 }

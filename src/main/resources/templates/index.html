@@ -846,17 +846,27 @@
       // Decide which page "Shop Now" should go to, based on storeType,
       // and keep the <a href> in sync too (so right-click/open-in-new-tab
       // and no-JS fallback both land on the right page).
-      function applyShopDestination(vendor){
-        shopUrl = (vendor.storeType === CAFE_STORE_TYPE) ? CAFE_HOME_URL : SHOP_PAGE_URL;
-        ["shopHeaderBtn","shopNowHeroBtn"].forEach(id=>{
-          const el = document.getElementById(id);
-          if (el) el.setAttribute("href", shopUrl);
-        });
-      }
+      function applyShopDestination(vendor) {
+    if (vendor.storeType === "Cafe and Restaurant") {
+        shopUrl = "/home.html";
+    } else if (vendor.storeType === "General Store") {
+        shopUrl = "/kirana-shop.html";
+    } else {
+        shopUrl = "/home1.html";
+    }
+
+    ["shopHeaderBtn", "shopNowHeroBtn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.setAttribute("href", shopUrl);
+        }
+    });
+}
 
       function renderStoreInfo(vendor){
         document.title = vendor.storeName ? `${vendor.storeName} · Shop or sign in` : "Shop or sign in";
         applyTheme(vendor);
+
         applyShopDestination(vendor);
 
         if (vendor.faviconUrl){

@@ -267,23 +267,16 @@ public class OnboardingService {
 
     @Transactional
     public String saveBussinessDetail(Long vendorId, BusinessDetailsDTO dto) {
-
-        // Vendor
         Vendor vendor = vendorRepository.findById(vendorId)
                 .orElseThrow(() ->
                         new RuntimeException("Vendor not found"));
-
-        // Onboarding Application
         VendorOnboardingApplication onboarding =
                 vendorOnnBRepo.findByVendorId(vendorId)
                         .orElseThrow(() ->
                                 new RuntimeException("Onboarding application not found"));
 
-        // Vendor Business
         VendorBusiness vendorBusiness =
                 vendorBusinessRepository.findByVendorId(vendorId);
-
-        // First time create
         if (vendorBusiness == null) {
 
             vendorBusiness = new VendorBusiness();
@@ -311,28 +304,20 @@ public class OnboardingService {
         vendorBusiness.setBusinessDescription(dto.getDescription());
         vendorBusiness.setPanNumber(dto.getPanNumber());
         vendorBusiness.setGstNumber(dto.getGstNumber());
-
         vendorBusinessRepository.save(vendorBusiness);
-
-        // Update onboarding progress
         onboarding.setCurrentStep(2);
         onboarding.setCompletionPercentage(
                 Math.max(onboarding.getCompletionPercentage(), 40)
         );
-
         vendorOnnBRepo.save(onboarding);
-
         return "Business details saved successfully.";
     }
 
 
     public String saveBussienssddress(Long vendorId, BusinessAddressDTO dto) {
-        // Vendor
         Vendor vendor = vendorRepository.findById(vendorId)
                 .orElseThrow(() ->
                         new RuntimeException("Vendor not found"));
-
-        // Onboarding Application
         VendorOnboardingApplication onboarding =
                 vendorOnnBRepo.findByVendorId(vendorId)
                         .orElseThrow(() ->
@@ -341,15 +326,12 @@ public class OnboardingService {
         if (dto.getAddressLine1() == null || dto.getAddressLine1().isBlank()) {
             throw new RuntimeException("Address Line 1 is required");
         }
-
         if (dto.getCity() == null || dto.getCity().isBlank()) {
             throw new RuntimeException("City is required");
         }
-
         if (dto.getState() == null || dto.getState().isBlank()) {
             throw new RuntimeException("State is required");
         }
-
         if (dto.getCountry() == null || dto.getCountry().isBlank()) {
             throw new RuntimeException("Country is required");
         }

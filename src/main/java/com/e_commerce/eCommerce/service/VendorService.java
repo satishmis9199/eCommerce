@@ -49,36 +49,12 @@ public class VendorService {
     @CacheEvict(value = "AllVendors", allEntries = true)
     @Transactional
     public Boolean createVendor(VendorRequestDto vendorRequestDto, String requesst) {
-
         StringBuilder errorMessage = new StringBuilder();
-
-
-        if (vendorRepository.existsByEmail(vendorRequestDto.getEmail())) {
-            errorMessage.append("Email already exists. ");
-        }
-
-        if (vendorRepository.existsByMobile(vendorRequestDto.getPhone())) {
-            errorMessage.append("Mobile number already exists. ");
-        }
-
-        if (vendorRepository.existsByStoreName(vendorRequestDto.getBusinessName())) {
-            errorMessage.append("Store name already exists. ");
-        }
-
-        if (vendorRepository.existsBySubDomain(vendorRequestDto.getSubDomain())) {
-            errorMessage.append("Sub domain already exists. ");
-        }
-        String[] vendorEmails = vendorRequestDto.getVendorEmail().split("@");
-        if (!vendorEmails[1].equalsIgnoreCase("mystore.com")) {
-            errorMessage.append("Vendor Email must start with a @mystore.com");
-        }
-
+        errorMessage =validateVendor(vendorRequestDto);
         if (!errorMessage.isEmpty()) {
             throw new RuntimeException(errorMessage.toString().trim());
         }
-
         Vendor vendor = new Vendor();
-
         vendor.setBussinessName(vendorRequestDto.getBusinessName());
         vendor.setFirstName(vendorRequestDto.getFirstName());
         vendor.setLastName(vendorRequestDto.getLastName());
@@ -114,11 +90,9 @@ public class VendorService {
         user.setVendorId(vendor.getId());
         User user1 = userRepos.save(user);
         String token = passwordResetService.initiateForVendor(user1);
-
         String resetLinks = "https://" + requesst + "/reset-password?token=" + token;
         String Loginlinks = "https://" + requesst;
-
-
+        
         EmailRequestDto vendorEmail = EmailRequestDto.builder().
                 to(vendor.getEmail()).
                 subject("Welcome to " + "KUMAR Store Online" + " – Your Vendor Account Details").
@@ -133,6 +107,29 @@ public class VendorService {
 
         emailService.sendEmailAsync(vendorEmail,"0");
         return true;
+    }
+
+    private StringBuilder validateVendor(VendorRequestDto vendorRequestDto) {
+        StringBuilder errorMessage=new StringBuilder();
+        if (vendorRepository.existsByEmail(vendorRequestDto.getEmail())) {
+            errorMessage.append("Email already exists. ");
+        }
+        if (vendorRepository.existsByMobile(vendorRequestDto.getPhone())) {
+            errorMessage.append("Mobile number already exists. ");
+        }
+
+        if (vendorRepository.existsByStoreName(vendorRequestDto.getBusinessName())) {
+            errorMessage.append("Store name already exists. ");
+        }
+
+        if (vendorRepository.existsBySubDomain(vendorRequestDto.getSubDomain())) {
+            errorMessage.append("Sub domain already exists. ");
+        }
+        String[] vendorEmails = vendorRequestDto.getVendorEmail().split("@");
+        if (!vendorEmails[1].equalsIgnoreCase("mystore.com")) {
+            errorMessage.append("Vendor Email must start with a @mystore.com");
+        }
+        return errorMessage;
     }
 
     @Cacheable(value = "AllVendors")

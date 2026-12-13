@@ -3502,6 +3502,17 @@
 
                 <label>Primary Product Image</label>
 
+                <div style="display:flex;gap:8px;margin-bottom:10px;">
+                    <button type="button" id="productImageModeUploadBtn" onclick="setProductImageMode('upload')"
+                            class="secondary-btn" style="padding:6px 14px;font-size:12px;">
+                        <i class="fa-solid fa-upload"></i>&nbsp;Upload Image
+                    </button>
+                    <button type="button" id="productImageModeUrlBtn" onclick="setProductImageMode('url')"
+                            class="secondary-btn" style="padding:6px 14px;font-size:12px;">
+                        <i class="fa-solid fa-link"></i>&nbsp;Paste URL
+                    </button>
+                </div>
+
                 <div style="display:flex;align-items:center;gap:15px;">
 
                     <img
@@ -3513,12 +3524,26 @@
                                    object-fit:cover;
                                    border:1px solid var(--border);">
 
-                    <input
-                            id="productImage"
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            onchange="handleProductImageSelect(event)"
-                            style="flex:1;">
+                    <div style="flex:1;">
+                        <input
+                                id="productImage"
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                onchange="handleProductImageSelect(event)"
+                                style="width:100%;">
+
+                        <input
+                                id="productImageUrlInput"
+                                type="text"
+                                placeholder="https://example.com/product.jpg"
+                                oninput="handleProductImageUrlInput(event)"
+                                style="width:100%;display:none;">
+
+                        <p id="productImageUrlHint"
+                           style="display:none;font-size:11px;color:var(--text-muted);margin-top:4px;">
+                            Paste a direct image link (must start with http:// or https://).
+                        </p>
+                    </div>
 
                 </div>
 
@@ -5214,6 +5239,70 @@ const FLASH_SALE_API = '/vendor/s11/v1/flash-sale';
 let productList = [];
 let editingProductId = null;
 let uploadedProductImageUrl = null;
+let productImageMode = 'upload';   // 'upload' | 'url'
+
+const PRODUCT_IMAGE_PLACEHOLDER =
+    'https://ui-avatars.com/api/?name=Product&background=6366f1&color=fff';
+
+function isValidImageUrl(value) {
+    try {
+        const u = new URL(String(value || '').trim());
+        return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch (e) {
+        return false;
+    }
+}
+
+function setProductImageMode(mode) {
+    productImageMode = mode;
+    uploadedProductImageUrl = null;
+
+    const fileInput = document.getElementById('productImage');
+    const urlInput = document.getElementById('productImageUrlInput');
+    const hint = document.getElementById('productImageUrlHint');
+    const uploadBtn = document.getElementById('productImageModeUploadBtn');
+    const urlBtn = document.getElementById('productImageModeUrlBtn');
+
+    fileInput.value = '';
+    urlInput.value = '';
+    document.getElementById('productImagePreview').src = PRODUCT_IMAGE_PLACEHOLDER;
+
+    if (mode === 'upload') {
+        fileInput.style.display = 'block';
+        urlInput.style.display = 'none';
+        hint.style.display = 'none';
+        uploadBtn.style.background = 'var(--primary)';
+        uploadBtn.style.color = '#fff';
+        urlBtn.style.background = '';
+        urlBtn.style.color = '';
+    } else {
+        fileInput.style.display = 'none';
+        urlInput.style.display = 'block';
+        hint.style.display = 'block';
+        urlBtn.style.background = 'var(--primary)';
+        urlBtn.style.color = '#fff';
+        uploadBtn.style.background = '';
+        uploadBtn.style.color = '';
+    }
+}
+
+function handleProductImageUrlInput(event) {
+    const url = event.target.value.trim();
+    const preview = document.getElementById('productImagePreview');
+
+    if (!url) {
+        uploadedProductImageUrl = null;
+        preview.src = PRODUCT_IMAGE_PLACEHOLDER;
+        return;
+    }
+
+    if (isValidImageUrl(url)) {
+        uploadedProductImageUrl = url;      // full URL is saved as-is; getImageUrl() already passes full URLs through
+        preview.src = url;
+    } else {
+        uploadedProductImageUrl = null;     // incomplete / invalid while typing
+    }
+}
 
 /* ============================================================
    PRODUCT — DYNAMIC CATEGORY SPECIFICATION FIELDS
@@ -8150,6 +8239,8 @@ async function openAddProductModal() {
     document.getElementById("productImagePreview").src =
         "https://ui-avatars.com/api/?name=Product&background=6366f1&color=fff";
 
+    setProductImageMode('upload');
+
     productSpecValues = {};
     document.getElementById('dynamicSpecFieldsWrapper').style.display = 'none';
     document.getElementById('dynamicSpecFields').innerHTML = '';
@@ -8241,6 +8332,14 @@ async function saveProduct() {
     if (!isNaN(mrp) && mrp < sellingPrice) {
         showToast("warning", "Validation", "MRP cannot be less than Selling Price.");
         return;
+    }
+
+    if (productImageMode === 'url') {
+        const typedUrl = document.getElementById('productImageUrlInput').value.trim();
+        if (typedUrl && !isValidImageUrl(typedUrl)) {
+            showToast("warning", "Validation", "Please enter a valid image URL (starting with http:// or https://).");
+            return;
+        }
     }
 
     const specifications = collectProductSpecificationValues();
@@ -8395,6 +8494,7 @@ async function editProduct(id) {
             !!product.featured;
 
         // Image
+        setProductImageMode('upload');
         document.getElementById('productImage').value = '';
 
         document.getElementById('productImagePreview').src =

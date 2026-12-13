@@ -21,15 +21,14 @@ public class ReportEvenetListener {
     public void reportAuditSave(
             ReportAuditEvenet event) {
         log.info("Saving a Audit for Report using a evenetListenenrr");
-        reportAudit.saveReportAudit(event.getTenantId(),event.getUserid(),event.getReportType(),event.getFileType());
+        reportAudit.saveReportAudit(event.getTenantId(),event.getUserid(),event.getReportType(),event.getFileType(),event.getRemarks());
     }
-
 
 
     @EventListener
     public void reportAuditSaveEvent(
             ReportAuditEvenets event) {
         log.info("Saving a Audit for Report using a evenetListenenrr");
-        reportAudit.saveReportAudit(event.getTenantId(),event.getUserid(),event.getReportType(),event.getFileType());
+        reportAudit.saveReportAudit(event.getTenantId(),event.getUserid(),event.getReportType(),event.getFileType(),event.fileType);
     }
 }

@@ -8,6 +8,6 @@ import org.springframework.stereotype.Service;
 
 public interface ReportAudit {
     @Async
-    public void saveReportAudit(String tenantId, Long userId, ReportType reportType,String fileType);
+    public void saveReportAudit(String tenantId, Long userId, ReportType reportType,String fileType,String remarks);
 
 }

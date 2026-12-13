@@ -27,10 +27,10 @@ public class ReportDownloadAudit {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ReportType reportType;
+    @Column(name = "remarks")
+    private String remarks;
     @Column(nullable = false)
     private LocalDateTime createdAt;
-//    private String ipAddress;
-
     private String fileFormat;
 
     @PrePersist

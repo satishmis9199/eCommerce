@@ -4,8 +4,10 @@ import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.RowError;
 import com.e_commerce.eCommerce.dto.UploadResult;
 import com.e_commerce.eCommerce.entity.*;
+import com.e_commerce.eCommerce.enums.BrandStatus;
 import com.e_commerce.eCommerce.enums.ReportType;
 import com.e_commerce.eCommerce.event.ReportAuditEvenet;
+import com.e_commerce.eCommerce.repository.BrandRepository;
 import com.e_commerce.eCommerce.repository.CategoryRepository;
 import com.e_commerce.eCommerce.repository.ProductRepository;
 import com.e_commerce.eCommerce.repository.VendorRepository;
@@ -24,116 +26,126 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
-/**
- * Handles generation of the bulk-product Excel template and parsing/validation
- * of vendor-uploaded product sheets.
- */
 @Service
 @RequiredArgsConstructor
 public class ProductExcelService {
+
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final BrandRepository brandRepository;
+    private final VendorRepository vendorRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    // ---- Layout constants ----
+    private final DataFormatter formatter = new DataFormatter();
+
+
+    private static final String SHEET_PRODUCTS = "Products";
+    private static final String SHEET_INSTRUCTIONS = "Instructions";
+    private static final String SHEET_CATEGORY_LIST = "CategoryList";
+    private static final String SHEET_BRAND_LIST = "BrandList";
     private static final int COMPANY_ROW = 0;
     private static final int TITLE_ROW = 1;
     private static final int INSTRUCTION_ROW = 2;
     private static final int HEADER_ROW = 3;
     private static final int DATA_START_ROW = 4;
     private static final int SAMPLE_ROW_COUNT = 3;
-    private static final int COLUMN_COUNT = 10;
+    private static final int BLANK_INPUT_ROWS = 200;
 
-    private static final int SAMPLE_MARKER_COL = COLUMN_COUNT; // column index 10 (11th column)
-    private static final String SAMPLE_MARKER = "SAMPLE_ROW_DO_NOT_EDIT";
+    // ---- Column layout (order matters: matches the template) ----
+    private static final int COL_CATEGORY = 0;
+    private static final int COL_NAME = 1;
+    private static final int COL_DESCRIPTION = 2;
+    private static final int COL_SELLING_PRICE = 3;
+    private static final int COL_MRP = 4;
+    private static final int COL_STOCK = 5;
+    private static final int COL_UNIT = 6;
+    private static final int COL_IMAGE = 7;
+    private static final int COL_STATUS = 8;
+    private static final int COL_FEATURED = 9;
+    private static final int COL_BRAND = 10;
 
     private static final String[] HEADERS = {
-            "Category ID", "Product Name", "Description",
-            "Selling Price", "MRP", "Stock Quantity", "Unit", "Image URL", "Status", "Featured"
+            "Category ID", "Product Name", "Description", "Selling Price", "MRP",
+            "Stock Quantity", "Unit", "Image URL", "Status", "Featured", "Brand ID"
     };
 
-    private static final String[] VALID_UNITS = {
-            "BAG", "PIECE", "BOX", "KG", "LITRE", "METER", "DOZEN", "PACK"
-    };
+    private static final int COLUMN_COUNT = HEADERS.length;
 
-    private static final String[] VALID_STATUSES = {"ACTIVE", "INACTIVE"};
+    // Hidden marker column sits right after the last visible column
+    private static final int SAMPLE_MARKER_COL = COLUMN_COUNT;
+    private static final String SAMPLE_MARKER = "SAMPLE_ROW_DO_NOT_EDIT";
 
-    private final DataFormatter formatter = new DataFormatter();
-    private final VendorRepository vendorRepository;
-    private final ApplicationEventPublisher eventPublisher;
-@Transactional
-    public byte[] generateTemplate(User user) throws Exception {
+    private static final String[] VALID_UNITS = enumNames(ProductUnit.values());
+    private static final String[] VALID_STATUSES = enumNames(ProductStatus.values());
+    private static final String[] VALID_BOOLEANS = {"TRUE", "FALSE"};
 
-        Vendor vendor = vendorRepository.findByTenantIdAndId(
-                TenantContext.getTenantId(), user.getVendorId());
+    private static String[] enumNames(Enum<?>[] values) {
+        return Arrays.stream(values).map(Enum::name).toArray(String[]::new);
+    }
+
+    private record SampleProduct(long categoryId, String name, String description, int sellingPrice, int mrp,
+                                 int stock, String unit, String imageUrl, String status, boolean featured,
+                                 long brandId) {
+    }
+
+    private static final List<SampleProduct> SAMPLES = List.of(
+            new SampleProduct(1, "UltraTech Cement", "Premium OPC 53-grade cement, 50kg bag",
+                    420, 450, 250, "BAG", "https://example.com/cement.jpg", "ACTIVE", true, 1),
+            new SampleProduct(2, "Ambuja Cement", "PPC blended cement for general construction",
+                    395, 410, 180, "BAG", "https://example.com/ambuja.jpg", "ACTIVE", true, 2),
+            new SampleProduct(3, "Tata Steel TMT Bar", "Fe 500D grade, 12mm corrosion resistant",
+                    62, 68, 500, "PIECE", "https://example.com/tmt.jpg", "ACTIVE", true, 3)
+    );
+
+    @Transactional
+    public byte[] generateTemplate(User user) throws IOException {
+        String tenantId = TenantContext.getTenantId();
+        Vendor vendor = vendorRepository.findByTenantIdAndId(tenantId, user.getVendorId());
+
+        List<ProductCategory> categories = categoryRepository.findByTenantIdAndVendorIdAndStatus(
+                tenantId, vendor != null ? vendor.getId() : null, CategoryStatus.ACTIVE);
+        List<Brands> brands = brandRepository.findAllByTenantIdAndBrandStatus(tenantId,BrandStatus.ACTIVE);
 
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
             Styles styles = new Styles(workbook);
 
-            XSSFSheet sheet = workbook.createSheet("Products");
-            buildProductSheet(workbook, sheet, vendor, styles);
-
-            XSSFSheet instructionsSheet = workbook.createSheet("Instructions");
-            buildInstructionsSheet(instructionsSheet, styles, vendor);
+            buildProductSheet(workbook, workbook.createSheet(SHEET_PRODUCTS), vendor, styles, categories, brands);
+            buildInstructionsSheet(workbook.createSheet(SHEET_INSTRUCTIONS), styles, categories, brands);
 
             workbook.setActiveSheet(0);
             workbook.write(out);
-            ReportAuditEvenet reportAuditEvenet=new ReportAuditEvenet(TenantContext.getTenantId(),user.getId(), ReportType.TEMPLATE,"excel");
-            eventPublisher.publishEvent(reportAuditEvenet);
+
+            eventPublisher.publishEvent(
+                    new ReportAuditEvenet(tenantId, user.getId(), ReportType.TEMPLATE, "excel","Bulk template Generated Successfully"));
 
             return out.toByteArray();
         }
     }
 
-    private void buildProductSheet(XSSFWorkbook workbook, XSSFSheet sheet, Vendor vendor, Styles styles) {
+    private void buildProductSheet(XSSFWorkbook workbook, XSSFSheet sheet, Vendor vendor, Styles styles,
+                                   List<ProductCategory> categories, List<Brands> brands) {
 
         sheet.setDefaultColumnWidth(22);
-        sheet.setColumnWidth(2, 40 * 256);  // Description wider
-        sheet.setColumnWidth(7, 35 * 256);  // Image URL wider
+        sheet.setColumnWidth(COL_DESCRIPTION, 40 * 256);
+        sheet.setColumnWidth(COL_IMAGE, 35 * 256);
 
-        // ---- Store name banner ----
-        Row companyRow = sheet.createRow(COMPANY_ROW);
-        companyRow.setHeightInPoints(26);
-        Cell companyCell = companyRow.createCell(0);
-        companyCell.setCellValue(vendor != null ? vendor.getBussinessName() : "Your Store");
-        companyCell.setCellStyle(styles.banner);
-        for (int i = 1; i < COLUMN_COUNT; i++) {
-            companyRow.createCell(i).setCellStyle(styles.banner);
-        }
-        sheet.addMergedRegion(new CellRangeAddress(COMPANY_ROW, COMPANY_ROW, 0, COLUMN_COUNT - 1));
-
-        // ---- Title ----
-        Row titleRow = sheet.createRow(TITLE_ROW);
-        titleRow.setHeightInPoints(22);
-        Cell titleCell = titleRow.createCell(0);
-        titleCell.setCellValue("Bulk Product Upload Template");
-        titleCell.setCellStyle(styles.title);
-        for (int i = 1; i < COLUMN_COUNT; i++) {
-            titleRow.createCell(i).setCellStyle(styles.title);
-        }
-        sheet.addMergedRegion(new CellRangeAddress(TITLE_ROW, TITLE_ROW, 0, COLUMN_COUNT - 1));
-
-        // ---- Instruction strip ----
-        Row instrRow = sheet.createRow(INSTRUCTION_ROW);
-        instrRow.setHeightInPoints(18);
-        Cell instrCell = instrRow.createCell(0);
-        instrCell.setCellValue("Fill data starting from row " + (DATA_START_ROW + 1)
-                + ". Do not change column order. Sample rows below are for reference only "
-                + "and are ignored automatically on upload, but you may delete them. "
-                + "See 'Instructions' sheet for field rules.");
-        instrCell.setCellStyle(styles.instruction);
-        for (int i = 1; i < COLUMN_COUNT; i++) {
-            instrRow.createCell(i).setCellStyle(styles.instruction);
-        }
-        sheet.addMergedRegion(new CellRangeAddress(INSTRUCTION_ROW, INSTRUCTION_ROW, 0, COLUMN_COUNT - 1));
-
-        // ---- Header row ----
+        createMergedRow(sheet, COMPANY_ROW, 26,
+                vendor != null ? vendor.getBussinessName() : "Your Store", styles.banner);
+        createMergedRow(sheet, TITLE_ROW, 22, "Bulk Product Upload Template", styles.title);
+        createMergedRow(sheet, INSTRUCTION_ROW, 18,
+                "Fill data starting from row " + (DATA_START_ROW + 1)
+                        + ". Do not change column order. Sample rows below are for reference only "
+                        + "and are ignored automatically on upload, but you may delete them. "
+                        + "See 'Instructions' sheet for field rules.",
+                styles.instruction);
         Row headerRow = sheet.createRow(HEADER_ROW);
         headerRow.setHeightInPoints(20);
         for (int i = 0; i < HEADERS.length; i++) {
@@ -142,296 +154,202 @@ public class ProductExcelService {
             cell.setCellStyle(styles.header);
         }
 
-        Object[][] samples = {
-                {1L, "UltraTech Cement", "Premium OPC 53-grade cement, 50kg bag", 420, 450, 250, "BAG", "https://example.com/cement.jpg", "ACTIVE", true},
-                {2L, "Ambuja Cement", "PPC blended cement for general construction", 395, 410, 180, "BAG", "https://example.com/ambuja.jpg", "ACTIVE", true},
-                {3L, "Tata Steel TMT Bar", "Fe 500D grade, 12mm corrosion resistant", 62, 68, 500, "PIECE", "https://example.com/tmt.jpg", "ACTIVE", true}
-        };
+        // ---- Sample rows + blank input rows ----
+        writeSampleRows(sheet, styles);
 
-        for (int r = 0; r < SAMPLE_ROW_COUNT; r++) {
-            Row row = sheet.createRow(DATA_START_ROW + r);
-            Object[] data = samples[r];
-
-            row.createCell(0).setCellValue((Long) data[0]);
-            row.createCell(1).setCellValue((String) data[1]);
-            row.createCell(2).setCellValue((String) data[2]);
-            row.createCell(3).setCellValue((Integer) data[3]);
-            row.createCell(4).setCellValue((Integer) data[4]);
-            row.createCell(5).setCellValue((Integer) data[5]);
-            row.createCell(6).setCellValue((String) data[6]);
-            row.createCell(7).setCellValue((String) data[7]);
-            row.createCell(8).setCellValue((String) data[8]);
-            row.createCell(9).setCellValue((Boolean) data[9]);
-
-            for (int c = 0; c < COLUMN_COUNT; c++) {
-                Cell cell = row.getCell(c);
-                if (c == 3 || c == 4) {
-                    cell.setCellStyle(styles.currencySample);
-                } else {
-                    cell.setCellStyle(styles.sample);
-                }
-            }
-
-            // Tag this row as a sample so the parser skips it on upload,
-            // no matter what the vendor edits it to or where it ends up.
-            Cell marker = row.createCell(SAMPLE_MARKER_COL);
-            marker.setCellValue(SAMPLE_MARKER);
-        }
-        int blankRowsEnd = DATA_START_ROW + SAMPLE_ROW_COUNT + 200;
-        for (int r = DATA_START_ROW + SAMPLE_ROW_COUNT; r < blankRowsEnd; r++) {
+        int firstBlankRow = DATA_START_ROW + SAMPLE_ROW_COUNT;
+        int lastRow = firstBlankRow + BLANK_INPUT_ROWS - 1;
+        for (int r = firstBlankRow; r <= lastRow; r++) {
             Row row = sheet.createRow(r);
             for (int c = 0; c < COLUMN_COUNT; c++) {
-                Cell cell = row.createCell(c);
-                cell.setCellStyle((c == 3 || c == 4) ? styles.currencyInput : styles.input);
+                row.createCell(c).setCellStyle(isCurrencyColumn(c) ? styles.currencyInput : styles.input);
             }
         }
-        addDropdownValidation(sheet, VALID_UNITS, DATA_START_ROW, blankRowsEnd - 1, 6);
-        addDropdownValidation(
-                sheet,
-                VALID_STATUSES,
-                DATA_START_ROW,
-                blankRowsEnd - 1,
-                8
-        );
 
-        addDropdownValidation(
-                sheet,
-                new String[]{"TRUE", "FALSE"},
-                DATA_START_ROW,
-                blankRowsEnd - 1,
-                9
-        );
+        // ---- Dropdowns ----
+        addExplicitDropdown(sheet, VALID_UNITS, COL_UNIT, lastRow);
+        addExplicitDropdown(sheet, VALID_STATUSES, COL_STATUS, lastRow);
+        addExplicitDropdown(sheet, VALID_BOOLEANS, COL_FEATURED, lastRow);
 
-        // ---- Category ID dropdown, populated from the vendor's existing active categories ----
-        // NOTE: assumes CategoryRepository has a method returning full entities (not just IDs)
-        // and ProductCategory exposes getCategoryName() — adjust names if your entity differs.
-        List<ProductCategory> vendorCategories = categoryRepository.findByTenantIdAndVendorIdAndStatus(
-                TenantContext.getTenantId(), vendor != null ? vendor.getId() : null, CategoryStatus.ACTIVE);
-        addCategoryDropdown(workbook, sheet, vendorCategories, DATA_START_ROW, blankRowsEnd - 1);
+        addListDropdown(workbook, sheet, SHEET_CATEGORY_LIST,
+                categories.stream().map(c -> c.getId() + " - " + c.getCategoryName()).toList(),
+                COL_CATEGORY, lastRow, "Invalid Category", "Please choose a category from the dropdown list.");
 
-        // ---- Hide the internal sample marker column from the vendor ----
+        addListDropdown(workbook, sheet, SHEET_BRAND_LIST,
+                brands.stream().map(b -> b.getId() + " - " + b.getBrandName()).toList(),
+                COL_BRAND, lastRow, "Invalid Brand", "Please choose a brand from the dropdown list.");
+
         sheet.setColumnHidden(SAMPLE_MARKER_COL, true);
-
-        // ---- Freeze header rows so they stay visible while scrolling ----
         sheet.createFreezePane(0, DATA_START_ROW);
     }
 
-    private void addDropdownValidation(XSSFSheet sheet, String[] options, int firstRow, int lastRow, int column) {
-        XSSFDataValidationHelper helper = new XSSFDataValidationHelper(sheet);
-        DataValidationConstraint constraint = helper.createExplicitListConstraint(options);
-        CellRangeAddressList addressList = new CellRangeAddressList(firstRow, lastRow, column, column);
-        DataValidation validation = helper.createValidation(constraint, addressList);
-        validation.setSuppressDropDownArrow(true);
-        validation.setShowErrorBox(true);
-        validation.createErrorBox("Invalid Value", "Please choose a value from the dropdown list.");
-        sheet.addValidationData(validation);
+    private void writeSampleRows(XSSFSheet sheet, Styles styles) {
+        for (int i = 0; i < SAMPLES.size(); i++) {
+            SampleProduct s = SAMPLES.get(i);
+            Row row = sheet.createRow(DATA_START_ROW + i);
+
+            row.createCell(COL_CATEGORY).setCellValue(s.categoryId());
+            row.createCell(COL_NAME).setCellValue(s.name());
+            row.createCell(COL_DESCRIPTION).setCellValue(s.description());
+            row.createCell(COL_SELLING_PRICE).setCellValue(s.sellingPrice());
+            row.createCell(COL_MRP).setCellValue(s.mrp());
+            row.createCell(COL_STOCK).setCellValue(s.stock());
+            row.createCell(COL_UNIT).setCellValue(s.unit());
+            row.createCell(COL_IMAGE).setCellValue(s.imageUrl());
+            row.createCell(COL_STATUS).setCellValue(s.status());
+            row.createCell(COL_FEATURED).setCellValue(s.featured());
+            row.createCell(COL_BRAND).setCellValue(s.brandId());
+
+            for (int c = 0; c < COLUMN_COUNT; c++) {
+                row.getCell(c).setCellStyle(isCurrencyColumn(c) ? styles.currencySample : styles.sample);
+            }
+            row.createCell(SAMPLE_MARKER_COL).setCellValue(SAMPLE_MARKER);
+        }
     }
 
-    private void addCategoryDropdown(XSSFWorkbook workbook, XSSFSheet productSheet,
-                                     List<ProductCategory> categories, int firstRow, int lastRow) {
-        if (categories == null || categories.isEmpty()) {
+    private void createMergedRow(XSSFSheet sheet, int rowIndex, float height, String text, CellStyle style) {
+        Row row = sheet.createRow(rowIndex);
+        row.setHeightInPoints(height);
+        for (int i = 0; i < COLUMN_COUNT; i++) {
+            Cell cell = row.createCell(i);
+            cell.setCellStyle(style);
+            if (i == 0) {
+                cell.setCellValue(text);
+            }
+        }
+        sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, COLUMN_COUNT - 1));
+    }
+
+    private boolean isCurrencyColumn(int column) {
+        return column == COL_SELLING_PRICE || column == COL_MRP;
+    }
+
+    // ---- Dropdown helpers ----
+
+    private void addExplicitDropdown(XSSFSheet sheet, String[] options, int column, int lastRow) {
+        XSSFDataValidationHelper helper = new XSSFDataValidationHelper(sheet);
+        DataValidationConstraint constraint = helper.createExplicitListConstraint(options);
+        applyValidation(sheet, helper, constraint, column, lastRow,
+                "Invalid Value", "Please choose a value from the dropdown list.");
+    }
+
+    /**
+     * Writes items into a hidden sheet and points a dropdown at them.
+     * Skipped silently when there are no items.
+     */
+    private void addListDropdown(XSSFWorkbook workbook, XSSFSheet sheet, String listSheetName,
+                                 List<String> items, int column, int lastRow,
+                                 String errorTitle, String errorMessage) {
+        if (items.isEmpty()) {
             return;
         }
 
-        XSSFSheet listSheet = workbook.createSheet("CategoryList");
-        for (int i = 0; i < categories.size(); i++) {
-            ProductCategory category = categories.get(i);
-            String display = category.getId() + " - " + category.getCategoryName();
-            listSheet.createRow(i).createCell(0).setCellValue(display);
+        XSSFSheet listSheet = workbook.createSheet(listSheetName);
+        for (int i = 0; i < items.size(); i++) {
+            listSheet.createRow(i).createCell(0).setCellValue(items.get(i));
         }
         workbook.setSheetHidden(workbook.getSheetIndex(listSheet), true);
 
-        String formula = "CategoryList!$A$1:$A$" + categories.size();
-        XSSFDataValidationHelper helper = new XSSFDataValidationHelper(productSheet);
-        DataValidationConstraint constraint = helper.createFormulaListConstraint(formula);
-        CellRangeAddressList addressList = new CellRangeAddressList(firstRow, lastRow, 0, 0);
-        DataValidation validation = helper.createValidation(constraint, addressList);
-        validation.setSuppressDropDownArrow(true);
-        validation.setShowErrorBox(true);
-        validation.createErrorBox("Invalid Category", "Please choose a category from the dropdown list.");
-        productSheet.addValidationData(validation);
+        XSSFDataValidationHelper helper = new XSSFDataValidationHelper(sheet);
+        DataValidationConstraint constraint =
+                helper.createFormulaListConstraint(listSheetName + "!$A$1:$A$" + items.size());
+        applyValidation(sheet, helper, constraint, column, lastRow, errorTitle, errorMessage);
     }
 
-    private void buildInstructionsSheet(XSSFSheet sheet, Styles styles, Vendor vendor) {
-        String tenantId = TenantContext.getTenantId();
+    private void applyValidation(XSSFSheet sheet, XSSFDataValidationHelper helper,
+                                 DataValidationConstraint constraint, int column, int lastRow,
+                                 String errorTitle, String errorMessage) {
+        CellRangeAddressList range = new CellRangeAddressList(DATA_START_ROW, lastRow, column, column);
+        DataValidation validation = helper.createValidation(constraint, range);
+        validation.setSuppressDropDownArrow(true);
+        validation.setShowErrorBox(true);
+        validation.createErrorBox(errorTitle, errorMessage);
+        sheet.addValidationData(validation);
+    }
+
+    // ---- Instructions sheet ----
+
+    private void buildInstructionsSheet(XSSFSheet sheet, Styles styles,
+                                        List<ProductCategory> categories, List<Brands> brands) {
         sheet.setColumnWidth(0, 22 * 256);
         sheet.setColumnWidth(1, 60 * 256);
 
         Row header = sheet.createRow(0);
-        Cell h1 = header.createCell(0);
-        h1.setCellValue("Column");
-        h1.setCellStyle(styles.header);
-        Cell h2 = header.createCell(1);
-        h2.setCellValue("Rules");
-        h2.setCellStyle(styles.header);
-        List<ProductCategory> categories = categoryRepository.findByTenantIdAndVendorIdAndStatus(
-                tenantId, vendor != null ? vendor.getId() : null, CategoryStatus.ACTIVE);
-        StringBuilder stringBuildder = new StringBuilder();
-        for (ProductCategory category : categories) {
-            stringBuildder.append(" ").append(category.getId()).append(" - ").append(category.getCategoryName()).append(" ,");
-        }
+        writeCell(header, 0, "Column", styles.header);
+        writeCell(header, 1, "Rules", styles.header);
 
+        String availableCategories = categories.stream()
+                .map(c -> c.getId() + " - " + c.getCategoryName())
+                .collect(Collectors.joining(", "));
+        String availableBrands = brands.stream()
+                .map(b -> b.getId() + " - " + b.getBrandName())
+                .collect(Collectors.joining(", "));
 
         String[][] rules = {
-                {"Category ID", "Required. Choose from the dropdown - shows \"ID - Category Name\", only your existing active categories are listed."},
+                {"Category ID", "Required. Choose from the dropdown - shows \"ID - Category Name\", only your active categories are listed."},
                 {"Product Name", "Required. Max 150 characters."},
                 {"Description", "Optional. Plain text, no formulas."},
                 {"Selling Price", "Required. Numeric, must be greater than 0."},
                 {"MRP", "Required. Numeric, must be greater than or equal to Selling Price."},
                 {"Stock Quantity", "Required. Whole number, 0 or more."},
-                {"Unit", "Required. Choose from the dropdown (BAG, PIECE, BOX, KG, LITRE, METER, DOZEN, PACK)."},
+                {"Unit", "Required. Choose from the dropdown (" + String.join(", ", VALID_UNITS) + ")."},
                 {"Image URL", "Optional. Must be a direct, publicly accessible image link."},
                 {"Status", "Required. Choose ACTIVE or INACTIVE from the dropdown."},
                 {"Featured", "Required. Choose TRUE or FALSE from the dropdown."},
+                {"Brand ID", "Optional. Choose from the dropdown - shows \"ID - Brand Name\", only your active brands are listed."},
                 {"Sample rows", "The first 3 filled-in rows below the header are examples only. "
                         + "They are ignored automatically when you upload, even if you don't delete them."},
-                {"Availble Category", "Please Use Category From This Availble Category IDs" + stringBuildder.toString()}
+                {"Available Categories", availableCategories.isEmpty() ? "No active categories found." : availableCategories},
+                {"Available Brands", availableBrands.isEmpty() ? "No active brands found." : availableBrands}
         };
 
         for (int i = 0; i < rules.length; i++) {
             Row row = sheet.createRow(i + 1);
-            Cell c0 = row.createCell(0);
-            c0.setCellValue(rules[i][0]);
-            c0.setCellStyle(styles.sample);
-            Cell c1 = row.createCell(1);
-            c1.setCellValue(rules[i][1]);
-            c1.setCellStyle(styles.sample);
+            writeCell(row, 0, rules[i][0], styles.sample);
+            writeCell(row, 1, rules[i][1], styles.sample);
         }
     }
 
+    private void writeCell(Row row, int column, String value, CellStyle style) {
+        Cell cell = row.createCell(column);
+        cell.setCellValue(value);
+        cell.setCellStyle(style);
+    }
+
+//Added To Bulk Upload Excel
     @Transactional
-    public UploadResult uploadProducts(MultipartFile file, User user) throws Exception {
+    public UploadResult uploadProducts(MultipartFile file, User user) throws IOException {
+        String tenantId = TenantContext.getTenantId();
+        LookupCache lookups = new LookupCache(tenantId, user.getVendorId());
 
         List<ParsedProductRow> validRows = new ArrayList<>();
         List<RowError> errors = new ArrayList<>();
-
+        Set<String> seenInFile = new HashSet<>();
         try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
-
             Sheet sheet = workbook.getSheetAt(0);
-
             for (int i = DATA_START_ROW; i <= sheet.getLastRowNum(); i++) {
-
                 Row row = sheet.getRow(i);
-                if (row == null || isRowEmpty(row)) {
+                if (row == null || isRowEmpty(row) || isSampleRow(row)) {
                     continue;
                 }
-                if (isSampleRow(row)) {
-                    continue;
-                }
-
-                int excelRowNumber = i + 1;
                 List<String> rowErrors = new ArrayList<>();
+                ParsedProductRow parsed = parseRow(row, user, lookups, seenInFile, rowErrors);
 
-                Long categoryId = parseCategoryId(getCellValue(row, 0), rowErrors);
-
-                ProductCategory category = null;
-                if (categoryId != null) {
-                    category = categoryRepository
-                            .findByIdAndVendorIdAndTenantId(categoryId, user.getVendorId(), TenantContext.getTenantId());
-                    if (category == null) {
-                        rowErrors.add("Category does not exist. Please Use category from DropDown");
-                    }
+                if (rowErrors.isEmpty()) {
+                    validRows.add(parsed);
+                } else {
+                    errors.add(new RowError(i + 1, rowErrors));
                 }
-
-                String productName = requireText(getCellValue(row, 1), "Product Name", rowErrors);
-
-                if (productName != null && categoryId != null) {
-                    boolean exists = productRepository
-                            .existsByVendorIdAndCategoryIdAndProductNameIgnoreCase(
-                                    user.getVendorId(),
-                                    categoryId,
-                                    productName);
-
-                    if (exists) {
-                        rowErrors.add("Product already exists...Skipped");
-                    }
-                }
-
-                String description = getCellValue(row, 2);
-                BigDecimal sellingPrice = parseDecimal(getCellValue(row, 3), "Selling Price", rowErrors);
-                BigDecimal mrp = parseDecimal(getCellValue(row, 4), "MRP", rowErrors);
-                Integer stock = parseInt(getCellValue(row, 5), "Stock Quantity", rowErrors);
-                String unit = requireText(getCellValue(row, 6), "Unit", rowErrors);
-                String image = getCellValue(row, 7);
-                String statusText = requireText(getCellValue(row, 8), "Status", rowErrors);
-                String featuredText = requireText(getCellValue(row, 9), "Featured", rowErrors);
-
-                if (unit != null && !isValidUnit(unit)) {
-                    rowErrors.add("Unit '" + unit + "' is not one of the allowed values.");
-                }
-                if (sellingPrice != null && sellingPrice.compareTo(BigDecimal.ZERO) <= 0) {
-                    rowErrors.add("Selling Price must be greater than 0.");
-                }
-                if (sellingPrice != null && mrp != null && mrp.compareTo(sellingPrice) < 0) {
-                    rowErrors.add("MRP cannot be less than Selling Price.");
-                }
-                if (stock != null && stock < 0) {
-                    rowErrors.add("Stock Quantity cannot be negative.");
-                }
-
-                ProductStatus status = null;
-                if (statusText != null) {
-                    if (isValidStatus(statusText)) {
-                        status = ProductStatus.valueOf(statusText.toUpperCase());
-                    } else {
-                        rowErrors.add("Status '" + statusText + "' must be ACTIVE or INACTIVE.");
-                    }
-                }
-
-                Boolean featured = null;
-                if (featuredText != null) {
-                    if ("TRUE".equalsIgnoreCase(featuredText) || "FALSE".equalsIgnoreCase(featuredText)) {
-                        featured = Boolean.parseBoolean(featuredText);
-                    } else {
-                        rowErrors.add("Featured '" + featuredText + "' must be TRUE or FALSE.");
-                    }
-                }
-
-                if (!rowErrors.isEmpty()) {
-                    errors.add(new RowError(excelRowNumber, rowErrors));
-                    continue;
-                }
-
-                validRows.add(ParsedProductRow.builder()
-                        .categoryId(categoryId)
-                        .productName(productName)
-                        .description(description)
-                        .sellingPrice(sellingPrice)
-                        .mrp(mrp)
-                        .stockQuantity(stock)
-                        .unit(unit)
-                        .imageUrl(image)
-                        .status(status)
-                        .featured(featured)
-                        .build());
             }
         }
 
-        List<Product> products = new ArrayList<>();
-        for (ParsedProductRow r : validRows) {
-
-            Product product = Product.builder()
-                    .tenantId(TenantContext.getTenantId())
-                    .vendorId(user.getVendorId())
-                    .categoryId(r.getCategoryId())
-                    .productName(r.getProductName())
-                    .description(r.getDescription())
-                    .sellingPrice(r.getSellingPrice())
-                    .mrp(r.getMrp())
-                    .stockQuantity(r.getStockQuantity())
-                    .unit(ProductUnit.valueOf(r.getUnit().toUpperCase()))
-                    .productImage(r.getImageUrl())
-                    .status(r.getStatus())
-                    .featured(r.getFeatured())
-                    .createdBy(user.getId())      // <-- Add this
-                    .updatedBy(user.getId())      // <-- Add this
-                    .createdAt(LocalDateTime.now())
-                    .updatedAt(LocalDateTime.now())
-                    .build();
-
-            products.add(product);
-        }
+        LocalDateTime now = LocalDateTime.now();
+        List<Product> products = validRows.stream()
+                .map(r -> toProduct(r, tenantId, user, now))
+                .toList();
         productRepository.saveAll(products);
+        eventPublisher.publishEvent(
+                new ReportAuditEvenet(tenantId, user.getId(), ReportType.TEMPLATE, "excel","Bulk template Uploaded Successfully"));
 
         return UploadResult.builder()
                 .totalRowsProcessed(validRows.size() + errors.size())
@@ -441,14 +359,139 @@ public class ProductExcelService {
                 .build();
     }
 
-    // ---- Parsing helpers ----
+
+    private ParsedProductRow parseRow(Row row, User user, LookupCache lookups,
+                                      Set<String> seenInFile, List<String> rowErrors) {
+
+
+        Long categoryId = parseLeadingId(getCellValue(row, COL_CATEGORY), "Category ID", true, rowErrors);
+        if (categoryId != null && !lookups.categoryExists(categoryId)) {
+            rowErrors.add("Category does not exist. Please use a category from the dropdown.");
+        }
+        Long brandId = parseLeadingId(getCellValue(row, COL_BRAND), "Brand ID", false, rowErrors);
+        if (brandId != null && !lookups.brandExists(brandId)) {
+            rowErrors.add("Brand does not exist. Please use a brand from the dropdown.");
+        }
+
+        String productName = requireText(getCellValue(row, COL_NAME), "Product Name", rowErrors);
+        if (productName != null && productName.length() > 150) {
+            rowErrors.add("Product Name cannot exceed 150 characters.");
+        }
+        if (productName != null && categoryId != null) {
+            if (productRepository.existsByVendorIdAndCategoryIdAndProductNameIgnoreCase(
+                    user.getVendorId(), categoryId, productName)) {
+                rowErrors.add("Product already exists. Skipped.");
+            } else if (!seenInFile.add(categoryId + ":" + productName.toLowerCase())) {
+                rowErrors.add("Duplicate of an earlier row in this file.");
+            }
+        }
+        String description = getCellValue(row, COL_DESCRIPTION);
+        String imageUrl = getCellValue(row, COL_IMAGE);
+        BigDecimal sellingPrice = parseDecimal(getCellValue(row, COL_SELLING_PRICE), "Selling Price", rowErrors);
+        BigDecimal mrp = parseDecimal(getCellValue(row, COL_MRP), "MRP", rowErrors);
+        Integer stock = parseInt(getCellValue(row, COL_STOCK), "Stock Quantity", rowErrors);
+
+        if (sellingPrice != null && sellingPrice.signum() <= 0) {
+            rowErrors.add("Selling Price must be greater than 0.");
+        }
+        if (sellingPrice != null && mrp != null && mrp.compareTo(sellingPrice) < 0) {
+            rowErrors.add("MRP cannot be less than Selling Price.");
+        }
+        if (stock != null && stock < 0) {
+            rowErrors.add("Stock Quantity cannot be negative.");
+        }
+
+        String unit = requireText(getCellValue(row, COL_UNIT), "Unit", rowErrors);
+        if (unit != null && !isOneOf(unit, VALID_UNITS)) {
+            rowErrors.add("Unit '" + unit + "' is not one of the allowed values.");
+        }
+
+        ProductStatus status = null;
+        String statusText = requireText(getCellValue(row, COL_STATUS), "Status", rowErrors);
+        if (statusText != null) {
+            if (isOneOf(statusText, VALID_STATUSES)) {
+                status = ProductStatus.valueOf(statusText.toUpperCase());
+            } else {
+                rowErrors.add("Status '" + statusText + "' must be ACTIVE or INACTIVE.");
+            }
+        }
+
+        Boolean featured = null;
+        String featuredText = requireText(getCellValue(row, COL_FEATURED), "Featured", rowErrors);
+        if (featuredText != null) {
+            if (isOneOf(featuredText, VALID_BOOLEANS)) {
+                featured = Boolean.parseBoolean(featuredText);
+            } else {
+                rowErrors.add("Featured '" + featuredText + "' must be TRUE or FALSE.");
+            }
+        }
+
+        return ParsedProductRow.builder()
+                .categoryId(categoryId)
+                .brandId(brandId)
+                .productName(productName)
+                .description(description)
+                .sellingPrice(sellingPrice)
+                .mrp(mrp)
+                .stockQuantity(stock)
+                .unit(unit)
+                .imageUrl(imageUrl)
+                .status(status)
+                .featured(featured)
+                .build();
+    }
+
+    private Product toProduct(ParsedProductRow r, String tenantId, User user, LocalDateTime now) {
+        return Product.builder()
+                .tenantId(tenantId)
+                .vendorId(user.getVendorId())
+                .categoryId(r.getCategoryId())
+                .brandId(r.getBrandId())
+                .productName(r.getProductName())
+                .description(r.getDescription())
+                .sellingPrice(r.getSellingPrice())
+                .mrp(r.getMrp())
+                .stockQuantity(r.getStockQuantity())
+                .unit(ProductUnit.valueOf(r.getUnit().toUpperCase()))
+                .productImage(r.getImageUrl())
+                .status(r.getStatus())
+                .featured(r.getFeatured())
+                .createdBy(user.getId())
+                .updatedBy(user.getId())
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+    }
+
+    private class LookupCache {
+        private final String tenantId;
+        private final Long vendorId;
+        private final Map<Long, Boolean> categories = new HashMap<>();
+        private final Map<Long, Boolean> brands = new HashMap<>();
+
+        LookupCache(String tenantId, Long vendorId) {
+            this.tenantId = tenantId;
+            this.vendorId = vendorId;
+        }
+
+        boolean categoryExists(Long id) {
+            return categories.computeIfAbsent(id, key ->
+                    categoryRepository.findByIdAndVendorIdAndTenantId(key, vendorId, tenantId) != null);
+        }
+
+        boolean brandExists(Long id) {
+            return brands.computeIfAbsent(id, key ->
+                    brandRepository.existsByIdAndTenantId(key, tenantId));
+        }
+    }
+
+    // =========================================================================
+    // Parsing helpers
+    // =========================================================================
 
     private String getCellValue(Row row, int cellIndex) {
         Cell cell = row.getCell(cellIndex);
-        if (cell == null) {
-            return "";
-        }
-        return formatter.formatCellValue(cell).trim();
+        return cell == null ? "" : formatter.formatCellValue(cell).trim();
     }
 
     private boolean isRowEmpty(Row row) {
@@ -464,35 +507,25 @@ public class ProductExcelService {
         return SAMPLE_MARKER.equals(getCellValue(row, SAMPLE_MARKER_COL));
     }
 
-    private boolean isValidUnit(String unit) {
-        for (String u : VALID_UNITS) {
-            if (u.equalsIgnoreCase(unit)) {
-                return true;
-            }
-        }
-        return false;
+    private boolean isOneOf(String value, String[] allowed) {
+        return Arrays.stream(allowed).anyMatch(a -> a.equalsIgnoreCase(value));
     }
 
-    private boolean isValidStatus(String status) {
-        for (String s : VALID_STATUSES) {
-            if (s.equalsIgnoreCase(status)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private Long parseCategoryId(String value, List<String> errors) {
+    /**
+     * Reads the numeric id from a dropdown value like "12 - Cement" (or a plain "12").
+     */
+    private Long parseLeadingId(String value, String field, boolean required, List<String> errors) {
         if (value == null || value.isBlank()) {
-            errors.add("Category ID is required.");
+            if (required) {
+                errors.add(field + " is required.");
+            }
             return null;
         }
-
         String leadingDigits = value.trim().split("\\s*-\\s*", 2)[0].trim();
         try {
             return Long.parseLong(leadingDigits);
         } catch (NumberFormatException e) {
-            errors.add("Category ID must be selected from the dropdown.");
+            errors.add(field + " must be selected from the dropdown.");
             return null;
         }
     }
@@ -505,26 +538,13 @@ public class ProductExcelService {
         return value;
     }
 
-    private Long parseLong(String value, String field, List<String> errors) {
-        if (value == null || value.isBlank()) {
-            errors.add(field + " is required.");
-            return null;
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException e) {
-            errors.add(field + " must be a whole number.");
-            return null;
-        }
-    }
-
     private Integer parseInt(String value, String field, List<String> errors) {
         if (value == null || value.isBlank()) {
             errors.add(field + " is required.");
             return null;
         }
         try {
-            return Integer.parseInt(value);
+            return Integer.parseInt(value.replace(",", ""));
         } catch (NumberFormatException e) {
             errors.add(field + " must be a whole number.");
             return null;
@@ -537,12 +557,17 @@ public class ProductExcelService {
             return null;
         }
         try {
-            return new BigDecimal(value);
+            // DataFormatter returns "1,234.00" for currency-formatted cells, so strip separators
+            return new BigDecimal(value.replace(",", ""));
         } catch (NumberFormatException e) {
             errors.add(field + " must be a valid number.");
             return null;
         }
     }
+
+    // =========================================================================
+    // Styles
+    // =========================================================================
 
     private static class Styles {
 
@@ -555,94 +580,60 @@ public class ProductExcelService {
         final CellStyle input;
         final CellStyle currencyInput;
 
-        Styles(Workbook workbook) {
-            banner = bannerStyle(workbook);
-            title = titleStyle(workbook);
-            instruction = instructionStyle(workbook);
-            header = headerStyle(workbook);
-            sample = borderedStyle(workbook, IndexedColors.WHITE.getIndex(), false);
-            currencySample = currencyStyle(workbook, false);
-            input = borderedStyle(workbook, IndexedColors.WHITE.getIndex(), true);
-            currencyInput = currencyStyle(workbook, true);
+        Styles(Workbook wb) {
+            banner = filled(wb, IndexedColors.BLACK, font(wb, true, false, 14, IndexedColors.WHITE), false);
+            title = filled(wb, IndexedColors.DARK_BLUE, font(wb, true, false, 16, IndexedColors.WHITE), false);
+            header = filled(wb, IndexedColors.DARK_BLUE, font(wb, true, false, 11, IndexedColors.WHITE), true);
+
+            instruction = filled(wb, IndexedColors.LIGHT_YELLOW, font(wb, false, true, 10, IndexedColors.DARK_RED), false);
+            instruction.setAlignment(HorizontalAlignment.LEFT);
+
+            sample = cell(wb, IndexedColors.LIGHT_CORNFLOWER_BLUE);
+            currencySample = currency(wb, IndexedColors.LIGHT_CORNFLOWER_BLUE);
+            input = cell(wb, IndexedColors.WHITE);
+            currencyInput = currency(wb, IndexedColors.WHITE);
         }
 
-        private CellStyle bannerStyle(Workbook workbook) {
-            CellStyle style = workbook.createCellStyle();
-            Font font = workbook.createFont();
-            font.setBold(true);
-            font.setFontHeightInPoints((short) 14);
-            font.setColor(IndexedColors.WHITE.getIndex());
+        private static Font font(Workbook wb, boolean bold, boolean italic, int size, IndexedColors color) {
+            Font font = wb.createFont();
+            font.setBold(bold);
+            font.setItalic(italic);
+            font.setFontHeightInPoints((short) size);
+            font.setColor(color.getIndex());
+            return font;
+        }
+
+        /** Centered, solid-filled style used for banner/title/header rows. */
+        private static CellStyle filled(Workbook wb, IndexedColors fill, Font font, boolean bordered) {
+            CellStyle style = wb.createCellStyle();
             style.setFont(font);
-            style.setFillForegroundColor(IndexedColors.BLACK.getIndex());
+            style.setFillForegroundColor(fill.getIndex());
             style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             style.setAlignment(HorizontalAlignment.CENTER);
             style.setVerticalAlignment(VerticalAlignment.CENTER);
-            return style;
-        }
-
-        private CellStyle titleStyle(Workbook workbook) {
-            CellStyle style = workbook.createCellStyle();
-            Font font = workbook.createFont();
-            font.setBold(true);
-            font.setFontHeightInPoints((short) 16);
-            font.setColor(IndexedColors.WHITE.getIndex());
-            style.setFont(font);
-            style.setFillForegroundColor(IndexedColors.DARK_BLUE.getIndex());
-            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            style.setAlignment(HorizontalAlignment.CENTER);
-            style.setVerticalAlignment(VerticalAlignment.CENTER);
-            return style;
-        }
-
-        private CellStyle instructionStyle(Workbook workbook) {
-            CellStyle style = workbook.createCellStyle();
-            Font font = workbook.createFont();
-            font.setItalic(true);
-            font.setFontHeightInPoints((short) 10);
-            font.setColor(IndexedColors.DARK_RED.getIndex());
-            style.setFont(font);
-            style.setFillForegroundColor(IndexedColors.LIGHT_YELLOW.getIndex());
-            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            style.setAlignment(HorizontalAlignment.LEFT);
-            style.setVerticalAlignment(VerticalAlignment.CENTER);
-            return style;
-        }
-
-        private CellStyle headerStyle(Workbook workbook) {
-            CellStyle style = workbook.createCellStyle();
-            Font font = workbook.createFont();
-            font.setBold(true);
-            font.setColor(IndexedColors.WHITE.getIndex());
-            style.setFont(font);
-            style.setFillForegroundColor(IndexedColors.DARK_BLUE.getIndex());
-            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            style.setAlignment(HorizontalAlignment.CENTER);
-            style.setVerticalAlignment(VerticalAlignment.CENTER);
-            applyThinBorder(style);
-            return style;
-        }
-
-        private CellStyle borderedStyle(Workbook workbook, short fillColor, boolean isInputRow) {
-            CellStyle style = workbook.createCellStyle();
-            if (isInputRow) {
-                style.setFillForegroundColor(IndexedColors.WHITE.getIndex());
-                style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            } else {
-                style.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
-                style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            if (bordered) {
+                applyThinBorder(style);
             }
-            applyThinBorder(style);
+            return style;
+        }
+
+        /** Bordered data cell with the given background. */
+        private static CellStyle cell(Workbook wb, IndexedColors fill) {
+            CellStyle style = wb.createCellStyle();
+            style.setFillForegroundColor(fill.getIndex());
+            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             style.setVerticalAlignment(VerticalAlignment.CENTER);
+            applyThinBorder(style);
             return style;
         }
 
-        private CellStyle currencyStyle(Workbook workbook, boolean isInputRow) {
-            CellStyle style = borderedStyle(workbook, IndexedColors.WHITE.getIndex(), isInputRow);
-            style.setDataFormat(workbook.createDataFormat().getFormat("#,##0.00"));
+        private static CellStyle currency(Workbook wb, IndexedColors fill) {
+            CellStyle style = cell(wb, fill);
+            style.setDataFormat(wb.createDataFormat().getFormat("#,##0.00"));
             return style;
         }
 
-        private void applyThinBorder(CellStyle style) {
+        private static void applyThinBorder(CellStyle style) {
             style.setBorderBottom(BorderStyle.THIN);
             style.setBorderTop(BorderStyle.THIN);
             style.setBorderLeft(BorderStyle.THIN);
@@ -651,13 +642,14 @@ public class ProductExcelService {
     }
 
     // =========================================================================
-    // DTOs
+    // DTO
     // =========================================================================
 
     @Data
     @Builder
     public static class ParsedProductRow {
         private Long categoryId;
+        private Long brandId;
         private String productName;
         private String description;
         private BigDecimal sellingPrice;

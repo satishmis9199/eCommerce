@@ -119,7 +119,7 @@ public class DownloadSalesReport {
                         + "_to_"
                         + actualEndDate
                         + ".xlsx";
-        ReportAuditEvenets reportAuditEvenet=new ReportAuditEvenets(tenantId,userDetail.getId(), ReportType.SALES_REPORT,"excel");
+        ReportAuditEvenets reportAuditEvenet=new ReportAuditEvenets(tenantId,userDetail.getId(), ReportType.SALES_REPORT,"excel","Sales report Downlaoded");
         eventPublisher.publishEvent(reportAuditEvenet);
         return ResponseEntity.ok()
                 .contentType(

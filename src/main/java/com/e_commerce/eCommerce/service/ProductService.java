@@ -41,26 +41,32 @@ public class ProductService {
     private final FlashSaleItemRepository flashSaleItemRepository;
     private final ProductReviewRepository productReviewRepository;
     private final BrandService brandService;
+    private final BrandRepository brandRepository;
 
     private final R2Properties r2Properties;
 
     @Transactional
     @Caching(evict = {@CacheEvict(value = "adminProduct", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId()"), @CacheEvict(value = "products", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId()")})
     public String addProduct(ProductRequestDTO dto, CustomUserDetail userDetail) {
-
+        String message="";
         User user = userDetail.getUser();
-
         String tenantId = TenantContext.getTenantId();
-
         if (!tenantId.equals(user.getTenantId())) {
             throw new TenantNoFoundException("Invalid Tenant");
         }
-        ProductCategory category = categoryRepository.findByIdAndVendorId(dto.getCategoryId(), user.getVendorId()).orElseThrow(() -> new CategoryNotFoundException("Category does not exist."));
+        ProductCategory category = categoryRepository.findByIdAndVendorId(dto.getCategoryId(), user.getVendorId()).orElseThrow(() ->
+                new CategoryNotFoundException("Category does not exist."));
         Vendor vendor = vendorRepos.findById(user.getVendorId()).orElseThrow(() -> new vendorNotFoundException("Vendor Not Found"));
         LocalDateTime now = LocalDateTime.now();
         Product product = new Product();
         product.setTenantId(tenantId);
         product.setVendorId(vendor.getId());
+        if (dto.getBrandId() != null) {
+            if (!IsValidbrandForTenant(tenantId, dto.getBrandId())) {
+                throw new BrandDoesNotExist("Invalid brand for this tenant.");
+            }
+            product.setBrandId(dto.getBrandId());
+        }
         product.setCategoryId(category.getId());
         product.setProductName(dto.getProductName());
         product.setDescription(dto.getDescription());
@@ -104,7 +110,7 @@ public class ProductService {
             productSpecificationValueRepository.saveAll(specificationValues);
         }
 
-        return "Product Added Successfully";
+        return "Product Added Successfully "+message;
     }
 
     @Cacheable(value = "adminProduct", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId()")
@@ -856,5 +862,15 @@ public class ProductService {
         productReviewRepository.save(productReview);
         orderItemRepository.save(existence);
         return "Thanks For Your Review";
+    }
+    private boolean IsValidbrandForTenant(String tenantId,Long id){
+        if(id==null){
+            return false;
+        }
+        boolean isValid=brandRepository.existsByIdAndTenantId(id,tenantId);
+        if(!isValid){
+            return false;
+        }
+        return true;
     }
 }

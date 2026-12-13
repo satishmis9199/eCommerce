@@ -44,6 +44,7 @@ public interface BrandRepository extends JpaRepository<Brands,Long> {
     Brands findByTenantIdAndIdAndBrandStatus(String tenantId, Long id, BrandStatus brandStatus);
 
     List<Brands> findAllByTenantId(String tenantId);
+
     @Query("""
                 SELECT new com.e_commerce.eCommerce.dto.response.BrandResponseDTO(
                     b.id,
@@ -58,4 +59,10 @@ public interface BrandRepository extends JpaRepository<Brands,Long> {
             """)
     List<BrandResponseDTO> getActiveBrandfortenant(@Param("tenantId") String tenantId,
                                                    @Param("status") BrandStatus status);
+
+    boolean existsByIdAndTenantId(Long id, String tenantId);
+
+    List<Brands> findAllByTenantIdAndBrandStatus(String tenantId, BrandStatus brandStatus);
+
+
 }

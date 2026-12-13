@@ -18,17 +18,7 @@ public interface ReportDownloadAuditRepository
     @Query("""
         SELECT new com.e_commerce.eCommerce.dto.response.ReportDownloadAuditDTO(
             u.firstName,
-
-            CASE
-                WHEN r.reportType = com.e_commerce.eCommerce.enums.ReportType.SALES_REPORT
-                    THEN 'Sales Report has been downloaded'
-
-                WHEN r.reportType = com.e_commerce.eCommerce.enums.ReportType.TEMPLATE
-                    THEN 'Template has been downloaded'
-
-                ELSE 'Report has been downloaded'
-            END,
-
+           r.remarks,
             r.createdAt,
             r.fileFormat
         )

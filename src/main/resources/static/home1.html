@@ -2894,9 +2894,27 @@ const url_verify_payment = "/user/u1/v1/payments/verify";   // ← add this line
     const R2_PUBLIC_URL = "https://pub-4fa6214a201a4173bb0677e8da8390b1.r2.dev";
 
     function getImageUrl(path) {
-        if (!path) return "";
-        if (path.startsWith("http")) return path;
-        return `${R2_PUBLIC_URL}/${path}`;
+        if (!path || typeof path !== "string") return "";
+        path = path.trim();
+        if (!path || path === "null" || path === "undefined" || path.endsWith("/null")) return "";
+        if (/^(https?:)?\/\//i.test(path) || path.startsWith("data:") || path.startsWith("blob:")) return path;
+        return `${R2_PUBLIC_URL}/${path.replace(/^\/+/, "")}`;
+    }
+
+    /* Inline placeholder (no network) shown when an item has no image or the image fails to load */
+    const IMG_PLACEHOLDER = "data:image/svg+xml;utf8," + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">' +
+        '<rect width="120" height="120" fill="#EEF0FE"/>' +
+        '<text x="60" y="72" font-size="44" text-anchor="middle">\uD83D\uDECD\uFE0F</text></svg>'
+    );
+
+    /* Picks the image from whatever field the backend sends and turns it into a full URL */
+    function resolveItemImage(item) {
+        if (!item) return "";
+        const first = (v) => Array.isArray(v) ? first(v[0]) : (v && typeof v === "object" ? (v.url || v.imageUrl || v.path || "") : v);
+        const raw = first(item.image) || first(item.imageUrl) || first(item.productImage)
+                 || first(item.image_url) || first(item.thumbnail) || first(item.images);
+        return getImageUrl(raw);
     }
 
     /* Vendor object shape comes straight from GET /store/info, e.g.:
@@ -4371,7 +4389,7 @@ async function loadCart() {
     const res = await apiRequest(url_cart, { method: "GET" }, { silentError: true });
 
     if (res && res.success && res.data && Array.isArray(res.data.items)) {
-      AppState.cart = res.data.items;
+      AppState.cart = res.data.items.map(it => ({ ...it, image: resolveItemImage(it) }));
       AppState.cartPricing = res.data.pricing || null;
       AppState.cartCount = res.data.cartCount || 0;
     } else {
@@ -4425,7 +4443,7 @@ function renderCartView(){
   listEl.innerHTML = AppState.cart.map(item=>{
     return `
     <div class="cart-line" data-item-id="${item.itemId}" data-pid="${item.productId}">
-      <img src="${item.image}" alt="${escapeHtml(item.name)}">
+      <img src="${item.image || IMG_PLACEHOLDER}" alt="${escapeHtml(item.name)}" onerror="this.onerror=null;this.src=IMG_PLACEHOLDER;">
       <div class="cart-line-info">
         <div class="cart-line-name">${escapeHtml(item.name)}</div>
         <div class="cart-line-vendor">${escapeHtml(item.businessName)} · ${escapeHtml(item.brand)}</div>
@@ -5469,7 +5487,7 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
             itemId: item.itemId || item.orderItemId || item.id,
             productId: item.productId,
             name: item.name,
-            image: item.image,
+            image: resolveItemImage(item),
             price: item.price,
             quantity: item.quantity || 1,
             lineTotal: item.lineTotal || item.price,
@@ -5486,7 +5504,8 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
             <div class="order-row">
 
                 <img
-                    src="${o.items[0]?.image || ''}"
+                    src="${o.items[0]?.image || IMG_PLACEHOLDER}"
+                    onerror="this.onerror=null;this.src=IMG_PLACEHOLDER;"
                     alt=""
                 >
 
@@ -5705,7 +5724,7 @@ else if (pageId === "change-password") {
                  data-order-item-id="${i.itemId || ''}"
                  data-product-id="${i.productId || ''}">
 
-                <img src="${i.image}">
+                <img src="${i.image || IMG_PLACEHOLDER}" onerror="this.onerror=null;this.src=IMG_PLACEHOLDER;" alt="">
 
                 <div style="flex:1;">
                     ${escapeHtml(i.name)}
@@ -6076,7 +6095,7 @@ else if (pageId === "change-password") {
     function renderCheckoutItemsList(){
       document.getElementById("checkoutItemsList").innerHTML = AppState.cart.map(item=>`
         <div class="checkout-line-item">
-          <img src="${item.image}" alt="${escapeHtml(item.name)}">
+          <img src="${item.image || IMG_PLACEHOLDER}" alt="${escapeHtml(item.name)}" onerror="this.onerror=null;this.src=IMG_PLACEHOLDER;">
           <div class="checkout-line-info">
             <div class="checkout-line-name">${escapeHtml(item.name)}</div>
             <div class="checkout-line-meta">${escapeHtml(item.businessName)} · Qty ${item.qty} × ${fmtPrice(item.unitPrice)}</div>

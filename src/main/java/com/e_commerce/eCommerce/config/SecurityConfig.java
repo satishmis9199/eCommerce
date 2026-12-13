@@ -102,6 +102,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/super-admin/login",
                                 "/api/**",
                                 "/order-status.html",
+                                "/kirana-shop.html",
 
                                 "/css/**",
                                 "/home.html",

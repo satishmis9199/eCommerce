@@ -8,10 +8,7 @@ import com.e_commerce.eCommerce.exception.InvalidStateException;
 import com.e_commerce.eCommerce.exception.TenantNoFoundException;
 import com.e_commerce.eCommerce.repository.ReportDownloadAuditRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
@@ -28,19 +25,16 @@ public class ReportAuditServiceImpl implements ReportAudit {
     private final ReportDownloadAuditRepository repository;
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void saveReportAudit(String tenantId, Long userId, ReportType reportType, String fileType){
+    public void saveReportAudit(String tenantId, Long userId, ReportType reportType, String fileType,String remarks){
         resolveTenantId(tenantId);
         ReportDownloadAudit audit = new ReportDownloadAudit();
-
+        audit.setRemarks(remarks);
         audit.setTenantId(tenantId);
         audit.setActionBy(userId);
         audit.setReportType(reportType);
         audit.setFileFormat(fileType);
-
-
         repository.save(audit);
     }
-
     private String resolveTenantId(String tenantId) {
         if (tenantId == null || tenantId.isBlank()) {
             throw new TenantNoFoundException("Tenant ID not found for authenticated vendor");
