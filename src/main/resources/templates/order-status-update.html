@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Status Update</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f4f6f8; font-family:Arial, Helvetica, sans-serif;">
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f8; padding:24px 0;">
+    <tr>
+        <td align="center">
+
+            <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"
+                   style="max-width:600px; width:100%; background-color:#ffffff; border-radius:8px; overflow:hidden;">
+
+                <!-- Header -->
+                <tr>
+                    <td align="center" style="background-color:#2563eb; padding:28px 20px;">
+                        <h1 style="margin:0; font-size:22px; color:#ffffff;">
+                            <span th:text="${tenantName}">Store Name</span>
+                        </h1>
+                        <p style="margin:6px 0 0; font-size:14px; color:#dbeafe;">Order Status Update</p>
+                    </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                    <td style="padding:32px 28px;">
+                        <p style="margin:0 0 12px; font-size:16px; color:#111827;">
+                            Hi <strong th:text="${customerName}">Customer</strong>,
+                        </p>
+                        <p style="margin:0 0 24px; font-size:15px; line-height:1.6; color:#4b5563;">
+                            Your order status has been updated. You can check the latest
+                            details of your order below or track it using the button provided.
+                        </p>
+
+                        <!-- Order Details -->
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+                               style="background-color:#f9fafb; border:1px solid #e5e7eb; border-radius:6px;">
+                            <tr>
+                                <td style="padding:16px 20px; font-size:14px; color:#6b7280; border-bottom:1px solid #e5e7eb;">Order ID</td>
+                                <td align="right" style="padding:16px 20px; font-size:14px; color:#111827; font-weight:bold; border-bottom:1px solid #e5e7eb;"
+                                    th:text="${orderId}">ORD-1001</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:16px 20px; font-size:14px; color:#6b7280; border-bottom:1px solid #e5e7eb;">Order Date</td>
+                                <td align="right" style="padding:16px 20px; font-size:14px; color:#111827; border-bottom:1px solid #e5e7eb;"
+                                    th:text="${orderDate}">13 Dec 2026</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:16px 20px; font-size:14px; color:#6b7280; border-bottom:1px solid #e5e7eb;">Payment Method</td>
+                                <td align="right" style="padding:16px 20px; font-size:14px; color:#111827; border-bottom:1px solid #e5e7eb;"
+                                    th:text="${paymentMethod}">COD</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:16px 20px; font-size:14px; color:#6b7280;">Payment Status</td>
+                                <td align="right" style="padding:16px 20px; font-size:14px; font-weight:bold; color:#059669;"
+                                    th:text="${paymentStatus}">PAID</td>
+                            </tr>
+                        </table>
+
+                        <!-- Track Button -->
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:32px;">
+                            <tr>
+                                <td align="center">
+                                    <a th:href="${orderTrackingUrl}" href="#"
+                                       style="display:inline-block; background-color:#2563eb; color:#ffffff; text-decoration:none;
+                                              font-size:16px; font-weight:bold; padding:14px 36px; border-radius:6px;">
+                                        Track Your Order
+                                    </a>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- Fallback link -->
+                        <p style="margin:28px 0 0; font-size:12px; line-height:1.6; color:#9ca3af; text-align:center;">
+                            Button kaam na kare toh yeh link browser mein copy karein:<br>
+                            <a th:href="${orderTrackingUrl}" th:text="${orderTrackingUrl}" href="#"
+                               style="color:#2563eb; word-break:break-all;">tracking-link</a>
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td align="center" style="background-color:#f9fafb; padding:20px; border-top:1px solid #e5e7eb;">
+                        <p style="margin:0 0 6px; font-size:12px; color:#6b7280;">
+                            Yeh email <span th:text="${email}">user@example.com</span> par bheji gayi hai.
+                        </p>
+                        <p style="margin:0; font-size:12px; color:#9ca3af;">
+                            &copy; <span th:text="${tenantName}">Store Name</span>. All rights reserved.
+                        </p>
+                    </td>
+                </tr>
+
+            </table>
+
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>

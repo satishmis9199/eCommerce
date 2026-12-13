@@ -128,11 +128,6 @@ public class VendorAuthOtpController {
                     otp
             );
 
-            log.info(
-                    "Vendor OTP generated for tenant: {}, userId: {}",
-                    tenantId,
-                    user.getId()
-            );
             EmailRequestDto emailRequest = EmailRequestDto.builder()
                     .to(user.getEmail())
                     .subject("Otp Verification")

@@ -21,6 +21,7 @@ import com.razorpay.Utils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +43,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 @AllArgsConstructor
-
+@Slf4j
 public class CartsService {
     private static final Logger logger = LoggerFactory.getLogger(CartController.class);
     private final CartRepository cartRepository;
@@ -745,6 +746,7 @@ public class CartsService {
     }
 
     public void sendOrdersNotification(User user, Order savedOrder,String templateName,String subject,String tenantId,HttpServletRequest request) {
+        log.info("Order Status Send Notification");
         String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
         EmailRequestDto emailRequest = EmailRequestDto.builder()
                 .to(user.getEmail())

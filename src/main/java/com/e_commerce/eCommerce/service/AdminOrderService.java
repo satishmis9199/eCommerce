@@ -82,8 +82,8 @@ public class AdminOrderService {
                 .changedByType(userDetail.getRole().name())
                 .build();
        Order savedOrder= orderRepository.save(order);
-        orderTrackingrepository.save(orderTracking);
-      cartsService.sendOrdersNotification(user,savedOrder, GlobalConstants.orderPlacedTemaplate,GlobalConstants.ORDER_STATUS_EMAIL_SUBJECT,tenantId,request);
+       orderTrackingrepository.save(orderTracking);
+       cartsService.sendOrdersNotification(user,savedOrder, GlobalConstants.orderUpdateTemaplate,GlobalConstants.ORDER_STATUS_EMAIL_SUBJECT,tenantId,request);
         if (newStatus == OrderStatus.DELIVERED) {
             eventPublisher.publishEvent(
                     new OrderDeliveredEvent(

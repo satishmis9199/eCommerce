@@ -9,6 +9,7 @@ public final class GlobalConstants {
     private GlobalConstants() {
     }
     public static final String orderPlacedTemaplate="order-confirmstion";
+    public static final String orderUpdateTemaplate="order-status-update";
     public static final String ORDER_STATUS_EMAIL_SUBJECT = "Order Status Update";
 
     public static final Integer BatchSize=30;
