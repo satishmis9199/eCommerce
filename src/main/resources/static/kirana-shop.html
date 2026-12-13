@@ -1943,7 +1943,7 @@
                     Continue with Google
                 </button>
             </form>
-            hg
+
             <form id="forgotPasswordForm" style="display:none;">
                 <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">Enter your account email and we'll send
                     you a link to reset your password.</p>
@@ -1960,13 +1960,13 @@
 
             <form id="registerForm" style="display:none;">
                 <div class="field" id="regNameField">
-                    <label for="regName">FirstName</label>
-                    <input type="text" id="regName" placeholder="Jordan ">
+                    <label for="regName">First Name</label>
+                    <input type="text" id="regName" placeholder="Jordan">
                     <div class="field-error">Name must be at least 2 characters.</div>
                 </div>
                 <div class="field" id="regNameField1">
-                    <label for="regName">Last Name</label>
-                    <input type="text" id="lstName" placeholder=" Lee">
+                    <label for="lstName">Last Name</label>
+                    <input type="text" id="lstName" placeholder="Lee">
                     <div class="field-error">Name must be at least 2 characters.</div>
                 </div>
                 <div class="field" id="regEmailField">
@@ -2120,6 +2120,9 @@
        1. API ENDPOINT CONFIGURATION
     --------------------------------------------------------------------- */
     const API_BASE = "/api/u1/v1";
+    // Paste your real Google OAuth Client ID here to enable "Continue with Google".
+    // While it starts with "YOUR_", the Google buttons just show a "not configured" message.
+    const GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID";
     const API_BASEs="/user/u1/v1";
    const url_cart="/user/u1/v1/cartItems";
    const myOrders="/user/u1/v1/orders/myOrders";
@@ -3459,11 +3462,7 @@ async function openQuickView(productOrId) {
     if (!pid) {
         console.error("Quick View: Product ID missing", productOrId);
 
-        showToast(
-            "error",
-            "Product",
-            "Invalid product."
-        );
+        toast("Invalid product.", "error");
 
         return;
     }
@@ -4884,7 +4883,7 @@ async function removeCartItem(itemId){
       const email = document.getElementById("forgotEmail").value.trim();
       const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-      emailField.classList.toggle("error", !emailValid);
+      emailField.classList.toggle("invalid", !emailValid);
       if (!emailValid) return;
 
       const submitBtn = e.target.querySelector("button[type=submit]");
@@ -4941,6 +4940,347 @@ async function removeCartItem(itemId){
       // after login, and after logout.
       await loadWishlist();
     }
+
+
+    /* =====================================================================
+       RESTORED: shared UI helpers, auth modal, mobile drawer, filters.
+       (These were referenced all over the page but missing, which is why
+       Login and many other buttons did nothing.)
+    ===================================================================== */
+
+    /* ---- small helpers ---- */
+    function setFieldError(fieldId, hasError){
+      const el = document.getElementById(fieldId);
+      if (el) el.classList.toggle("invalid", !!hasError);
+    }
+
+    function showHomeView(){
+      hideAllViews();
+      const home = document.getElementById("homeView");
+      if (home) home.style.display = "block";
+      closeMobileNav();
+      window.scrollTo({ top:0, behavior:"smooth" });
+    }
+
+    function updateListingCount(n){
+      const el = document.getElementById("listingCount");
+      if (el) el.textContent = `${n} product${n === 1 ? "" : "s"}`;
+    }
+
+    /* ---- mobile drawer ---- */
+    function openMobileNav(){
+      document.getElementById("mobileNavOverlay").classList.add("open");
+      const d = document.getElementById("mobileNavDrawer");
+      d.classList.add("open"); d.setAttribute("aria-hidden","false");
+      document.getElementById("hamburgerBtn").setAttribute("aria-expanded","true");
+      document.body.style.overflow = "hidden";
+    }
+    function closeMobileNav(){
+      const ov = document.getElementById("mobileNavOverlay");
+      const d  = document.getElementById("mobileNavDrawer");
+      if (!ov || !d || !d.classList.contains("open")) return;
+      ov.classList.remove("open");
+      d.classList.remove("open"); d.setAttribute("aria-hidden","true");
+      document.getElementById("hamburgerBtn").setAttribute("aria-expanded","false");
+      document.body.style.overflow = "";
+    }
+    document.getElementById("hamburgerBtn").addEventListener("click", openMobileNav);
+    document.getElementById("mobileNavClose").addEventListener("click", closeMobileNav);
+    document.getElementById("mobileNavOverlay").addEventListener("click", closeMobileNav);
+    document.getElementById("mobileNavList").addEventListener("click", (e)=>{
+      if (e.target.closest("[data-mobile-nav-link]")) closeMobileNav();
+    });
+    document.getElementById("mobileLoginBtn").addEventListener("click", ()=>{
+      closeMobileNav();
+      if (isAuthenticated) navigateAccount("profile"); else openAuthModal("login");
+    });
+
+    /* Logo -> home */
+    document.querySelectorAll('a.brand[href="#home"]').forEach(a=>{
+      a.addEventListener("click", (e)=>{ e.preventDefault(); showHomeView(); });
+    });
+
+    /* ---- generic modal behaviour: ✕ buttons, click outside, Escape ---- */
+    document.addEventListener("click", (e)=>{
+      const closeBtn = e.target.closest(".modal-close");
+      if (closeBtn){
+        const ov = closeBtn.closest(".overlay");
+        if (ov) closeOverlay(ov.id);
+        return;
+      }
+      if (e.target.classList && e.target.classList.contains("overlay")) closeOverlay(e.target.id);
+    });
+    document.addEventListener("keydown", (e)=>{
+      if (e.key !== "Escape") return;
+      document.querySelectorAll(".overlay.open").forEach(ov=> closeOverlay(ov.id));
+      closeMobileNav();
+    });
+
+    /* ---- auth modal ---- */
+    function switchAuthTab(tab){
+      const isLogin = tab !== "register";
+      document.getElementById("tabLogin").classList.toggle("active", isLogin);
+      document.getElementById("tabRegister").classList.toggle("active", !isLogin);
+      document.getElementById("loginForm").style.display = isLogin ? "block" : "none";
+      document.getElementById("registerForm").style.display = isLogin ? "none" : "block";
+      document.getElementById("forgotPasswordForm").style.display = "none";
+      document.querySelectorAll("#authOverlay .field.invalid").forEach(f=> f.classList.remove("invalid"));
+    }
+    function openAuthModal(tab = "login"){
+      closeOverlay("loginRequiredOverlay");
+      closeMobileNav();
+      switchAuthTab(tab);
+      openOverlay("authOverlay");
+      setTimeout(()=>{
+        const first = document.getElementById(tab === "register" ? "regName" : "loginEmail");
+        if (first) first.focus();
+      }, 60);
+    }
+    document.getElementById("tabLogin").addEventListener("click", ()=> switchAuthTab("login"));
+    document.getElementById("tabRegister").addEventListener("click", ()=> switchAuthTab("register"));
+
+    /* "Login Required" popup buttons */
+    document.getElementById("loginRequiredLoginBtn").addEventListener("click", ()=> openAuthModal("login"));
+    document.getElementById("loginRequiredRegisterBtn").addEventListener("click", ()=> openAuthModal("register"));
+    document.getElementById("loginRequiredContinueBtn").addEventListener("click", ()=> closeOverlay("loginRequiredOverlay"));
+
+    /* Runs after any successful login / register / Google sign-in. */
+    async function onAuthSuccess(message){
+      closeOverlay("authOverlay");
+      document.getElementById("loginForm").reset();
+      document.getElementById("registerForm").reset();
+      await updateAuthUI();           // also refreshes wishlist
+      if (!isAuthenticated){
+        toast("Signed in, but the session could not be verified. Please check that cookies are enabled.", "error");
+        return;
+      }
+      loadCart();
+      toast(message, "success");
+    }
+
+    const EMAIL_RE  = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const MOBILE_RE = /^\d{10}$/;
+    function cleanMobile(v){ return String(v||"").replace(/[\s\-+]/g,"").replace(/^91(?=\d{10}$)/,""); }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e)=>{
+      e.preventDefault();
+      const idf = document.getElementById("loginEmail").value.trim();
+      const pw  = document.getElementById("loginPassword").value;
+      const isEmail  = EMAIL_RE.test(idf);
+      const isMobile = MOBILE_RE.test(cleanMobile(idf));
+      const idOk = isEmail || isMobile;
+      const pwOk = pw.length >= 6;
+      setFieldError("loginEmailField", !idOk);
+      setFieldError("loginPasswordField", !pwOk);
+      if (!idOk || !pwOk) return;
+
+      const btn = e.target.querySelector("button[type=submit]");
+      btn.disabled = true;
+      try{
+        // NOTE: adjust these key names if your backend's LoginRequest differs.
+        const payload = isEmail
+          ? { email: idf, identifier: idf, username: idf, password: pw }
+          : { mobileNumber: cleanMobile(idf), identifier: cleanMobile(idf), username: cleanMobile(idf), password: pw };
+        await apiRequest(API_ENDPOINTS.login, { method:"POST", body: JSON.stringify(payload) }, { silentError:true });
+        await onAuthSuccess("Welcome back!");
+      }catch(err){
+        toast(err.status === 401 || err.status === 400 ? "Invalid email/mobile or password." : (err.message || "Login failed. Please try again."), "error");
+      }finally{
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("registerForm").addEventListener("submit", async (e)=>{
+      e.preventDefault();
+      const firstName    = document.getElementById("regName").value.trim();
+      const lastName     = document.getElementById("lstName").value.trim();
+      const email        = document.getElementById("regEmail").value.trim().toLowerCase();
+      const mobileNumber = cleanMobile(document.getElementById("regMobile").value);
+      const password     = document.getElementById("regPassword").value;
+
+      const checks = {
+        regNameField:     firstName.length >= 2,
+        regNameField1:    lastName.length >= 2,
+        regEmailField:    EMAIL_RE.test(email),
+        regMobileField:   MOBILE_RE.test(mobileNumber),
+        regPasswordField: password.length >= 6,
+      };
+      let ok = true;
+      Object.entries(checks).forEach(([id, valid])=>{ setFieldError(id, !valid); if (!valid) ok = false; });
+      if (!ok) return;
+
+      const btn = e.target.querySelector("button[type=submit]");
+      btn.disabled = true;
+      try{
+        await apiRequest(API_ENDPOINTS.register, {
+          method:"POST",
+          body: JSON.stringify({ firstName, lastName, email, mobileNumber, password })
+        }, { silentError:true });
+
+        // Some backends log the user in on register (cookie), some don't — handle both.
+        await updateAuthUI();
+        if (isAuthenticated){
+          closeOverlay("authOverlay");
+          e.target.reset();
+          loadCart();
+          toast("Account created. Welcome!", "success");
+        } else {
+          e.target.reset();
+          switchAuthTab("login");
+          document.getElementById("loginEmail").value = email;
+          document.getElementById("loginPassword").focus();
+          toast("Account created. Please login.", "success");
+        }
+      }catch(err){
+        const fieldErrs = err.body && err.body.errors;
+        if (fieldErrs){
+          if (fieldErrs.email)        setFieldError("regEmailField", true);
+          if (fieldErrs.mobileNumber) setFieldError("regMobileField", true);
+        }
+        toast(err.message || "Registration failed. Please try again.", "error");
+      }finally{
+        btn.disabled = false;
+      }
+    });
+
+    async function handleGoogleCredential(resp){
+      if (!resp || !resp.credential) return;
+      try{
+        await apiRequest(API_ENDPOINTS.googleAuth, { method:"POST", body: JSON.stringify({ idToken: resp.credential }) }, { silentError:true });
+        await onAuthSuccess("Signed in with Google");
+      }catch(err){
+        toast(err.message || "Google sign-in failed. Please try again.", "error");
+      }
+    }
+
+    /* ---- listing: filters + sorting ---- */
+    function fmtRange([lo, hi]){
+      return hi === Infinity ? `₹${lo.toLocaleString("en-IN")}+` : `₹${lo.toLocaleString("en-IN")} – ₹${hi.toLocaleString("en-IN")}`;
+    }
+
+    function renderFilterPanel({ categories, brands, priceRanges, ratings }){
+      const L = AppState.currentListing;
+      const panel = document.getElementById("filterPanel");
+      if (!panel) return;
+
+      const catBlock = categories && categories.length ? `
+        <div class="filter-block"><h4>Category</h4>
+          ${categories.map(c=>`
+            <label class="filter-row"><input type="checkbox" data-filter="category" value="${escapeAttr(c.id)}"> ${escapeHtml(c.categoryName)}</label>`).join("")}
+        </div>` : "";
+
+      const brandBlock = brands && brands.length ? `
+        <div class="filter-block"><h4>Brand</h4>
+          <input type="text" class="brand-filter-search" id="brandFilterSearch" placeholder="Search brands…" autocomplete="off">
+          <div class="brand-filter-list" id="brandFilterList">
+            ${brands.map(b=>`
+              <label class="filter-row" data-brand-name="${escapeAttr(b.toLowerCase())}"><input type="checkbox" data-filter="brand" value="${escapeAttr(b)}"> ${escapeHtml(b)}</label>`).join("")}
+          </div>
+          <div class="brand-filter-empty" id="brandFilterEmpty">No brands found.</div>
+        </div>` : "";
+
+      const priceBlock = `
+        <div class="filter-block"><h4>Price</h4>
+          ${priceRanges.map((r,i)=>`
+            <label class="filter-row"><input type="radio" name="priceFilter" data-filter="price" value="${i}"> ${fmtRange(r)}</label>`).join("")}
+        </div>`;
+
+      const ratingBlock = `
+        <div class="filter-block"><h4>Rating</h4>
+          ${ratings.map(r=>`
+            <label class="filter-row"><input type="radio" name="ratingFilter" data-filter="rating" value="${r}"> ${r}★ &amp; up</label>`).join("")}
+        </div>`;
+
+      panel.innerHTML = catBlock + brandBlock + priceBlock + ratingBlock +
+        `<button type="button" class="btn btn-ghost btn-block" id="clearFiltersBtn">Clear all filters</button>`;
+
+      // reset sort control to match state
+      const sortSel = document.getElementById("sortSelect");
+      if (sortSel){ sortSel.value = L.sort || "popularity"; }
+
+      panel.onchange = (e)=>{
+        const t = e.target;
+        const f = L.filters;
+        if (t.dataset.filter === "category"){ t.checked ? f.categoryIds.add(t.value) : f.categoryIds.delete(t.value); }
+        else if (t.dataset.filter === "brand"){ t.checked ? f.brands.add(t.value) : f.brands.delete(t.value); }
+        else if (t.dataset.filter === "price"){ f.price = priceRanges[Number(t.value)]; }
+        else if (t.dataset.filter === "rating"){ f.rating = Number(t.value); }
+        else return;
+        applyFilters();
+      };
+
+      const search = document.getElementById("brandFilterSearch");
+      if (search){
+        search.oninput = ()=>{
+          const q = search.value.trim().toLowerCase();
+          let visible = 0;
+          document.querySelectorAll("#brandFilterList .filter-row").forEach(row=>{
+            const show = !q || row.dataset.brandName.includes(q);
+            row.style.display = show ? "" : "none";
+            if (show) visible++;
+          });
+          document.getElementById("brandFilterEmpty").style.display = visible ? "none" : "block";
+        };
+      }
+
+      document.getElementById("clearFiltersBtn").onclick = ()=>{
+        L.filters = { categoryIds:new Set(), brands:new Set(), price:null, rating:null };
+        panel.querySelectorAll("input[type=checkbox],input[type=radio]").forEach(i=> i.checked = false);
+        applyFilters();
+      };
+    }
+
+    function sortItems(items, mode){
+      const arr = items.slice();
+      const num = (v)=> Number(v) || 0;
+      switch(mode){
+        case "price-low":  return arr.sort((a,b)=> num(a.price) - num(b.price));
+        case "price-high": return arr.sort((a,b)=> num(b.price) - num(a.price));
+        case "rating":     return arr.sort((a,b)=> num(b.rating) - num(a.rating) || num(b.reviewCount) - num(a.reviewCount));
+        case "discount":   return arr.sort((a,b)=> num(b.discountPercent) - num(a.discountPercent));
+        case "newest":     return arr.sort((a,b)=> (Date.parse(b.createdAt)||0) - (Date.parse(a.createdAt)||0) || num(b.productId) - num(a.productId));
+        case "popularity":
+        default:           return arr.sort((a,b)=> num(b.reviewCount) - num(a.reviewCount));
+      }
+    }
+
+    let filterRunId = 0;
+    async function applyFilters(){
+      const L = AppState.currentListing;
+      const f = L.filters;
+      const runId = ++filterRunId;           // ignore stale async results
+      let base = L.allItems || [];
+
+      // Products don't carry a categoryId, so a category filter re-queries the
+      // category endpoint(s) and merges the results.
+      if (f.categoryIds.size){
+        const lists = await Promise.all([...f.categoryIds].map(id=> withFallback(async ()=>{
+          const res = await apiRequest(API_ENDPOINTS.productsByCategory(id), {}, { silentError:true });
+          const d = (res && res.data) ? res.data : res;
+          if (!Array.isArray(d)) throw new Error("bad response");
+          return d;
+        }, ()=> mockProductsByCategory(id))));
+        if (runId !== filterRunId) return;
+        const seen = new Set();
+        base = lists.flat().filter(p=>{ const k = String(p.productId); if (seen.has(k)) return false; seen.add(k); return true; });
+      }
+
+      let items = base.filter(p=>{
+        if (f.brands.size && !f.brands.has(p.brand)) return false;
+        if (f.price && !(Number(p.price) >= f.price[0] && Number(p.price) <= f.price[1])) return false;
+        if (f.rating && !(Number(p.rating) >= f.rating)) return false;
+        return true;
+      });
+      items = sortItems(items, L.sort || "popularity");
+      L.items = items;
+      renderGrid("listingGrid", items);
+      updateListingCount(items.length);
+    }
+
+    document.getElementById("sortSelect").addEventListener("change", (e)=>{
+      AppState.currentListing.sort = e.target.value;
+      applyFilters();
+    });
 
     document.getElementById("profileBtn").addEventListener("click", ()=> requireAuth(()=>navigateAccount("profile")));
     document.getElementById("cartBtn").addEventListener("click", ()=> requireAuth(()=>showCartView()));
@@ -6087,7 +6427,7 @@ else if (pageId === "change-password") {
             window.open(response.data, "_blank");
         } else {
             // Backend returned success = false
-            showToast(response.message || "Unable to download invoice.", "error");
+            toast(response.message || "Unable to download invoice.", "error");
         }
 
     } catch (error) {
@@ -6099,7 +6439,7 @@ else if (pageId === "change-password") {
             error?.message ||
             "Something went wrong while downloading the invoice.";
 
-        showToast(message, "error");
+        toast(message, "error");
     } finally {
         button.disabled = false;
         button.innerHTML = "Download Invoice";
