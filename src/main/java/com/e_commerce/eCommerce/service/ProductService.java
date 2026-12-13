@@ -318,9 +318,16 @@ public class ProductService {
         response.setVendorId(vendor.getId());
         response.setBusinessName(vendor.getBussinessName());
 
-        response.setImage(r2Properties.getPublicUrl() + "/" + product.getProductImage());
-        response.setImages(null);
+        String image = product.getProductImage();
 
+        if (image != null && !image.isBlank()) {
+            response.setImage(
+                    image.startsWith("http://") || image.startsWith("https://")
+                            ? image
+                            : r2Properties.getPublicUrl() + "/" + image
+            );
+        }
+        response.setImages(null);
         response.setRating(4.4);
         response.setReviewCount(50);
 
@@ -399,7 +406,14 @@ public class ProductService {
             relatedProductDTO.setProductId(product1.getId());
             relatedProductDTO.setName(product1.getProductName());
             relatedProductDTO.setBrand(vendor.getStoreName());
-            relatedProductDTO.setImage(r2Properties.getPublicUrl() + "/" + product1.getProductImage());
+            String image=product1.getProductImage();
+            if (image != null && !image.isBlank()) {
+                relatedProductDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
             relatedProductDTO.setPrice(product1.getSellingPrice());
             relatedProductDTO.setOldPrice(product1.getMrp());
             relatedProductDTO.setDiscountPercent(cartsService.findDiscount(product1.getSellingPrice(), product1.getMrp()));
@@ -462,7 +476,14 @@ public class ProductService {
                 OrderItemDTo orderItemDTo = new OrderItemDTo();
                 orderItemDTo.setProductId(orderItem.getProductId());
                 orderItemDTo.setName(orderItem.getProductName());
-                orderItemDTo.setImage(r2Properties.getPublicUrl() + "/" + orderItem.getImageUrl());
+                String image=orderItem.getImageUrl();
+                if (image != null && !image.isBlank()) {
+                    orderItemDTo.setImage(
+                            image.startsWith("http://") || image.startsWith("https://")
+                                    ? image
+                                    : r2Properties.getPublicUrl() + "/" + image
+                    );
+                }
                 orderItemDTo.setPrice(orderItem.getSellingPrice());
                 if (order.getOrderStatus() == OrderStatus.DELIVERED && order.getReturnStatus() == ReturnStatus.NONE) {
                     orderItemDTo.setReview(true);
@@ -803,7 +824,14 @@ public class ProductService {
             productDTO.setVendorId(String.valueOf(vendor.getId()));
             productDTO.setVendorName(vendor.getFirstName());
             productDTO.setBusinessName(vendor.getBussinessName());
-            productDTO.setImage(r2Properties.getPublicUrl() + "/" + product.getProductImage());
+            String image=product.getProductImage();
+            if (image != null && !image.isBlank()) {
+                productDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
             productDTO.setImages(Collections.singletonList(r2Properties.getPublicUrl() + "/" + product.getProductImage()));
             productDTO.setDescription(product.getDescription());
             productDTO.setRating(5.0);
