@@ -148,10 +148,8 @@ public class ProductService {
     @Caching(evict = {@CacheEvict(value = "adminProduct", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId()"), @CacheEvict(value = "productsById", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId() + ':' + #id"), @CacheEvict(value = "productsByIds", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId() + ':' + #id"), @CacheEvict(value = "products", key = "T(com.e_commerce.eCommerce.config.TenantContext).getTenantId()")})
     @Transactional
     public String updateProduct(Long id, ProductRequestDTO dto, CustomUserDetail userDetail) {
-
         String tenantId = TenantContext.getTenantId();
         User user = userDetail.getUser();
-
         if (!tenantId.equalsIgnoreCase(user.getTenantId())) {
             throw new vendorNotFoundException("Vendor does not exist.");
         }
@@ -159,18 +157,18 @@ public class ProductService {
         if (product == null) {
             throw new ProductNotFoundException("Product does not exist.");
         }
-
         ProductCategory category = categoryRepository.findByIdAndVendorId(dto.getCategoryId(), user.getVendorId()).orElseThrow(() -> new CategoryNotFoundException("Category does not exist."));
         if (category.getId() != dto.getCategoryId()) {
             throw new InvalidStateException("Category cannot be Changed ...");
         }
-
         if (dto.getMrp() != null && dto.getSellingPrice().compareTo(dto.getMrp()) > 0) {
             throw new InvaidPriceException("Selling Price cannot be greater than MRP.");
         }
-        boolean isActiveBrand=brandService.isActivebrand(dto.getBrandId(), tenantId);
-        if(!isActiveBrand){
-            throw new BrandDoesNotExist("Brand does Not Exist");
+        if(dto.getBrandId()!=null){
+            boolean isActiveBrand=brandService.isActivebrand(dto.getBrandId(), tenantId);
+            if(!isActiveBrand){
+                throw new BrandDoesNotExist("Brand does Not Exist");
+            }
         }
         product.setBrandId(dto.getBrandId());
         product.setCategoryId(category.getId());
