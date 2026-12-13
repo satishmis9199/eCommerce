@@ -5,6 +5,8 @@ import com.e_commerce.eCommerce.dto.ApiResponse;
 import com.e_commerce.eCommerce.dto.OrderUpdatRequestDTO;
 import com.e_commerce.eCommerce.service.AdminOrderService;
 import com.e_commerce.eCommerce.service.CustomUserDetail;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -33,8 +35,9 @@ public class AdminOrderController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<ApiResponse<String>> updateOrderStatusByAdmin(@AuthenticationPrincipal CustomUserDetail userDetail,
-                                                                        @RequestBody OrderUpdatRequestDTO orderUpdatRequestDTO) {
-        String message = adminOrderService.updateStatus(userDetail, orderUpdatRequestDTO);
+                                                                        @RequestBody OrderUpdatRequestDTO orderUpdatRequestDTO,
+                                                                        HttpServletRequest request) {
+        String message = adminOrderService.updateStatus(userDetail, orderUpdatRequestDTO,request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         new ApiResponse<>(
@@ -43,7 +46,6 @@ public class AdminOrderController {
                                 message
                         )
                 );
-
-
     }
+
 }

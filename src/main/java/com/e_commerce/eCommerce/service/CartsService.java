@@ -600,7 +600,7 @@ public class CartsService {
                 "New Order Received",
                 "Order #" + savedOrder.getId() + " has been received."
         );
-       if(user.isEmailNotified()){
+//       if(user.isEmailNotified()){
            String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
            EmailRequestDto emailRequest = EmailRequestDto.builder()
                    .to(user.getEmail())
@@ -618,7 +618,7 @@ public class CartsService {
                    ))
                    .build();
            emailService.sendEmailAsync(emailRequest,tenantId);
-       }
+//       }
 
         return CheckoutResponseDTO.builder()
                 .orderId(savedOrder.getId())
@@ -739,15 +739,13 @@ public class CartsService {
         }
         Order savedOrder= orderRepository.save(order);
         boolean reduction=reduceQuantity(savedOrder,tenantId);
-        if(user.isEmailNotified()){
+//        if(user.isEmailNotified()){
             sendOrdersNotification(user,savedOrder, GlobalConstants.orderPlacedTemaplate,GlobalConstants.orderPlacedSubject,tenantId,request);
-        }
+//        }
     }
 
-    private void sendOrdersNotification(User user, Order savedOrder,String templateName,String subject,String tenantId,HttpServletRequest request) {
+    public void sendOrdersNotification(User user, Order savedOrder,String templateName,String subject,String tenantId,HttpServletRequest request) {
         String link="http://"+request.getServerName()+"/api/u1/v1/order-status?action="+ Base64Util.encode(savedOrder.getOrderNumber());
-        logger.info("Domain Url is {}",link);
-
         EmailRequestDto emailRequest = EmailRequestDto.builder()
                 .to(user.getEmail())
                 .subject(subject)
@@ -937,18 +935,9 @@ public class CartsService {
                 }
             });
         }
-
-        // 🔥 Pehle ensure karo ki saare 10 threads ready hain
         readyLatch.await();
 
-        System.out.println();
-        System.out.println("**************************************");
-        System.out.println("ALL 10 THREADS ARE READY");
-        System.out.println("RELEASING ALL THREADS TOGETHER...");
-        System.out.println("**************************************");
-        System.out.println();
 
-        // 🔥🔥🔥 ALL THREADS RELEASED AT ONCE
         startLatch.countDown();
 
         // Sabhi threads complete hone ka wait
@@ -956,10 +945,6 @@ public class CartsService {
 
         executor.shutdown();
 
-        System.out.println();
-        System.out.println("**************************************");
-        System.out.println("RACE CONDITION TEST COMPLETED");
-        System.out.println("**************************************");
     }
 
     private void testCartCreation(Long userId) {
