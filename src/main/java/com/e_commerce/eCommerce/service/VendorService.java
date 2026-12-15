@@ -279,13 +279,13 @@ public class VendorService {
             throw new RuntimeException("Please login again");
         }
         if (userDetail.getRole() != Roles.ADMIN) {
-            throw new RuntimeException("Unauthorizee access");
+            throw new RuntimeException("Unauthorized access");
         }
         Optional<Vendor> vendor = vendorRepository.findByTenantId(tenantid);
-        if (vendor == null) {
+        if (vendor.isEmpty()) {
             throw new RuntimeException("Invalid vendor");
         }
-        List<User> users = userRepos.findAllByTenantIdAndVendorId(tenantid, vendor.get().getId());
+//        List<User> users = userRepos.findAllByTenantIdAndVendorId(tenantid, vendor.get().getId());
         List<CustomerListResponseDTO> customerListResponseDTOS = userRepos.getCustomerList(tenantid, vendor.get().getId());
         return customerListResponseDTOS;
 
