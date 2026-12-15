@@ -6,6 +6,7 @@ import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.dto.request.EmailRequestDto;
 import com.e_commerce.eCommerce.dto.request.ProductFilterDTO;
 import com.e_commerce.eCommerce.dto.response.BrandResponseDTO;
+import com.e_commerce.eCommerce.dto.response.PagedResponse;
 import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.enums.BrandStatus;
 import com.e_commerce.eCommerce.enums.PolicyStatus;
@@ -19,6 +20,10 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -813,5 +818,81 @@ public class UserDashBoardService {
         }
         List<BrandResponseDTO> brandResponseDTOS=brandRepository.getActiveBrandfortenant(tenantId, BrandStatus.ACTIVE);
         return brandResponseDTOS;
+    }
+
+    // =====================================================================
+// PASTE INTO: ProductService.java  (inside the class body)
+// Same style as findRecommendedProd(), but paginated and for ALL active products.
+//
+// Extra imports (if missing):
+//   import com.e_commerce.eCommerce.dto.PagedResponse;
+//   import org.springframework.data.domain.Page;
+//   import org.springframework.data.domain.PageRequest;
+//   import org.springframework.data.domain.Pageable;
+//   import org.springframework.data.domain.Sort;
+//
+// ADD to ProductRepository (next to the existing List<Product> version —
+// Spring Data allows both, they differ by the Pageable parameter):
+//   Page<Product> findAllByTenantIdAndStatus(String tenantId, ProductStatus status, Pageable pageable);
+// =====================================================================
+
+    public PagedResponse<ProductCardResponseDTO> findAllProducts(int page, int size) {
+        List<ProductCardResponseDTO> productCardResponseDTOS = new ArrayList<>();
+        String tenanId = TenantContext.getTenantId();
+        if (tenanId == null) {
+            throw new TenantNoFoundException("Invalid Tenant");
+        }
+        Optional<Vendor> vendor = vendorRepository.findByTenantId(tenanId);
+        if (vendor.isEmpty()) {
+            throw new vendorNotFoundException("Vendor Does Not existt");
+        }
+        Vendor v1 = vendor.get();
+
+        // Fixed ORDER BY is a must for pagination: without it rows can repeat
+        // or go missing between pages while the visitor scrolls.
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        Page<Product> productPage = productRepository.findAllByTenantIdAndStatus(tenanId, ProductStatus.ACTIVE, pageable);
+
+        for (Product product : productPage.getContent()) {
+            ProductCardResponseDTO productCardResponseDTO = new ProductCardResponseDTO();
+            productCardResponseDTO.setProductId(product.getId());
+            productCardResponseDTO.setName(product.getProductName());
+            productCardResponseDTO.setBusinessName(v1.getBussinessName());
+            String image = product.getProductImage();
+            if (image != null && !image.isBlank()) {
+                productCardResponseDTO.setImage(
+                        image.startsWith("http://") || image.startsWith("https://")
+                                ? image
+                                : r2Properties.getPublicUrl() + "/" + image
+                );
+            }
+            productCardResponseDTO.setBrand(v1.getStoreName());
+            productCardResponseDTO.setRating(4.4);
+            productCardResponseDTO.setReviewCount(1200);
+            productCardResponseDTO.setVendorId(v1.getId());
+            productCardResponseDTO.setPrice(product.getSellingPrice());
+            productCardResponseDTO.setOldPrice(product.getMrp());
+            productCardResponseDTO.setDiscountPercent(getDiscountPrice(product.getSellingPrice(), product.getMrp()));
+            productCardResponseDTO.setDeliveryEta("0-1 Days");
+            String stockLabel = "";
+            if (product.getStockQuantity() > 1) {
+                stockLabel = "low_stock";
+                productCardResponseDTO.setStockLevel(stockLabel);
+
+            } else {
+                stockLabel = "out_of_stock";
+                productCardResponseDTO.setStockLevel(stockLabel);
+            }
+            productCardResponseDTOS.add(productCardResponseDTO);
+        }
+
+        return new PagedResponse<>(
+                productCardResponseDTOS,
+                productPage.getNumber(),
+                productPage.getSize(),
+                productPage.getTotalElements(),
+                productPage.getTotalPages(),
+                productPage.isLast()
+        );
     }
 }

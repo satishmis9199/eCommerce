@@ -932,6 +932,13 @@
         .brand-filter-list{max-height:240px;overflow-y:auto;padding-right:4px;}
         .brand-filter-empty{display:none;font-size:12.5px;color:var(--muted);}
         .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;}
+
+        /* ---------- All Products (infinite scroll under the home rails) ---------- */
+        .allp-sentinel{height:1px;}
+        .allp-status{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:26px 0 6px;color:var(--muted);font-size:13.5px;min-height:28px;text-align:center;}
+        .allp-status .allp-row{display:flex;align-items:center;gap:10px;}
+        .allp-spinner{width:18px;height:18px;border:2.5px solid var(--border);border-top-color:var(--brand-primary);border-radius:50%;animation:allpSpin .8s linear infinite;}
+        @keyframes allpSpin{to{transform:rotate(360deg);}}
         .listing-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;}
         .filter-toggle-btn{display:none;}
 
@@ -1632,6 +1639,17 @@
             <div class="rail" id="newArrivalsRail"></div>
         </section>
 
+        <!-- ================= ALL PRODUCTS (infinite scroll) ================= -->
+        <section class="section" id="allProductsSection" style="display:none;">
+            <div class="section-head">
+                <div><h2 class="section-title">All Products</h2>
+                    <p class="section-sub" id="allProductsCount"></p></div>
+            </div>
+            <div class="product-grid" id="allProductsGrid"></div>
+            <div class="allp-sentinel" id="allProductsSentinel" aria-hidden="true"></div>
+            <div class="allp-status" id="allProductsStatus" role="status" aria-live="polite"></div>
+        </section>
+
         <!-- ================= RECENTLY VIEWED ================= -->
         <section class="section" id="recentlyViewedSection" style="display:none;">
             <div class="section-head">
@@ -2170,6 +2188,9 @@ const url_verify_payment = "/user/u1/v1/payments/verify";   // ← add this line
       newArrivals:           `${API_BASE}/products/new-arrivals`,
 
       products:              `${API_BASE}/products`,
+      // Paginated catalog for the home page "All Products" scroll section.
+      // Separate from `products` above (that one is the filter/listing API).
+      allProducts:           `${API_BASE}/all-products`,
       productsByCategory: (categoryId) => `${API_BASE}/products/category/${categoryId}`,
       productDetails: (productId) => `${API_BASE}/products/${productId}`,
       searchProducts:        `${API_BASE}/products/search`,
@@ -7259,6 +7280,9 @@ function renderReturnSection(track){
             startFlashCountdown(flash.endsAt, flashWindowMs);
           }
         }
+        // All Products — infinite-scroll catalog under the rails above.
+        // Not awaited, so it never delays the page loader lifting.
+        if (!shopNotReady) initAllProducts();
       } finally {
         // ALWAYS hide the loader, even if something above throws
         // unexpectedly — a broken section should never leave the whole
@@ -7557,6 +7581,166 @@ function renderReturnSection(track){
 
       document.querySelectorAll("img").forEach(track);
     })();
+
+    /* ---------------------------------------------------------------------
+       ALL PRODUCTS — infinite scroll / pagination under the home rails.
+       Flash Sale, Featured, Best Sellers, Recommended and New Arrivals stay
+       exactly as they are. This adds ONE more section at the bottom of that
+       stack which walks the whole catalog (API_ENDPOINTS.products) a page at
+       a time as the visitor scrolls, rendering with the very same
+       productCardHtml() so every card behaves identically (cart, wishlist,
+       quick view, buy now ...).
+
+       Backend contract (Spring-style, adjust the 3 constants if yours differs):
+         GET /all-products?page=0&size=12
+         -> { data:[...] }  or  { data:{ content:[...], last, totalElements } }
+            or a raw array.
+       If the backend ignores page/size and returns the whole list at once,
+       this detects it and paginates on the client instead, so it works
+       either way. Duplicate productIds are skipped.
+    --------------------------------------------------------------------- */
+    const AP_PAGE_SIZE  = 12;   // products per scroll step
+    const AP_FIRST_PAGE = 0;    // set to 1 if your API pages are 1-indexed
+    const AP_PRELOAD_PX = 600;  // start loading this far before the bottom
+
+    const AllProducts = {
+      page: AP_FIRST_PAGE, loading:false, done:false, started:false,
+      seen:new Set(), count:0, total:null,
+      clientAll:null, cursor:0,   // only used when backend returns everything at once
+      observer:null,
+    };
+
+    function apExtractList(res){
+      if (Array.isArray(res)) return res;
+      if (res && Array.isArray(res.data)) return res.data;
+      if (res && res.data && Array.isArray(res.data.content)) return res.data.content;
+      if (res && Array.isArray(res.content)) return res.content;
+      return [];
+    }
+    function apMeta(res){
+      const d = (res && res.data && !Array.isArray(res.data)) ? res.data : (Array.isArray(res) ? null : res);
+      if (!d) return { last:null, total:null };
+      let last = null;
+      if (typeof d.last === "boolean") last = d.last;
+      else if (typeof d.hasNext === "boolean") last = !d.hasNext;
+      else if (typeof d.totalPages === "number" && typeof d.number === "number") last = d.number + 1 >= d.totalPages;
+      const total = [d.totalElements, d.total, d.totalCount].find(v => typeof v === "number");
+      return { last, total: total === undefined ? null : total };
+    }
+
+    function apSetStatus(state){
+      const el = document.getElementById("allProductsStatus");
+      if (!el) return;
+      const st = AllProducts;
+      if (state === "loading"){
+        el.innerHTML = `<div class="allp-row"><span class="allp-spinner"></span>Loading more products…</div>`;
+      } else if (state === "error"){
+        el.innerHTML = `<div>Couldn't load more products.</div><button type="button" class="btn btn-ghost" id="allProductsRetry">Try again</button>`;
+        document.getElementById("allProductsRetry").onclick = () => apLoadNext();
+      } else if (state === "more"){
+        // No IntersectionObserver (very old browsers) -> manual button instead.
+        el.innerHTML = `<button type="button" class="btn btn-ghost" id="allProductsMore">Load more products</button>`;
+        document.getElementById("allProductsMore").onclick = () => apLoadNext();
+      } else if (state === "end"){
+        el.textContent = st.count > AP_PAGE_SIZE ? "You've reached the end — that's every product." : "";
+      } else {
+        el.innerHTML = "";
+      }
+    }
+
+    function apUpdateCount(){
+      const el = document.getElementById("allProductsCount");
+      if (!el) return;
+      const n = AllProducts.total != null ? AllProducts.total : AllProducts.count;
+      el.textContent = `${n} product${n === 1 ? "" : "s"}`;
+    }
+
+    async function apLoadNext(){
+      const st = AllProducts;
+      if (st.loading || st.done) return;
+      st.loading = true;
+      apSetStatus("loading");
+      try{
+        let batch, last = null;
+
+        if (st.clientAll){
+          batch = st.clientAll.slice(st.cursor, st.cursor + AP_PAGE_SIZE);
+          st.cursor += AP_PAGE_SIZE;
+          last = st.cursor >= st.clientAll.length;
+        } else {
+          const sep = API_ENDPOINTS.allProducts.includes("?") ? "&" : "?";
+          const url = `${API_ENDPOINTS.allProducts}${sep}page=${st.page}&size=${AP_PAGE_SIZE}`;
+          const res = await apiRequest(url, {}, { silentError:true, retries:1 });
+          const list = apExtractList(res);
+          const meta = apMeta(res);
+          if (meta.total != null) st.total = meta.total;
+          last = meta.last;
+
+          if (st.page === AP_FIRST_PAGE && list.length > AP_PAGE_SIZE){
+            // Backend ignored page/size and sent everything -> paginate locally.
+            st.clientAll = list;
+            st.total = list.length;
+            batch = list.slice(0, AP_PAGE_SIZE);
+            st.cursor = AP_PAGE_SIZE;
+            last = st.cursor >= list.length;
+          } else {
+            batch = list;
+            st.page += 1;
+            if (last === null) last = list.length < AP_PAGE_SIZE;
+          }
+        }
+
+        const fresh = batch.filter(p => {
+          const id = String(p && p.productId);
+          if (st.seen.has(id)) return false;
+          st.seen.add(id);
+          return true;
+        });
+
+        if (fresh.length){
+          document.getElementById("allProductsGrid")
+            .insertAdjacentHTML("beforeend", fresh.map(productCardHtml).join(""));
+          st.count += fresh.length;
+          showSection("allProductsSection", true);
+          apUpdateCount();
+        }
+        // Empty page, or a page of only already-seen products -> nothing left.
+        if (!fresh.length || last) st.done = true;
+
+        apSetStatus(st.done ? "end" : (st.observer ? "" : "more"));
+      } catch(e){
+        apSetStatus("error");
+      } finally {
+        st.loading = false;
+      }
+
+      // If the sentinel is still on screen (tall monitor / few products per
+      // page) the observer won't fire again by itself — re-arm it.
+      if (!st.done && st.observer){
+        const sentinel = document.getElementById("allProductsSentinel");
+        st.observer.unobserve(sentinel);
+        st.observer.observe(sentinel);
+      }
+    }
+
+    function initAllProducts(){
+      const st = AllProducts;
+      if (st.started) return;
+      st.started = true;
+      const sentinel = document.getElementById("allProductsSentinel");
+      if (!sentinel) return;
+
+      if ("IntersectionObserver" in window){
+        st.observer = new IntersectionObserver((entries)=>{
+          if (entries.some(en => en.isIntersecting)) apLoadNext();
+        }, { rootMargin: `0px 0px ${AP_PRELOAD_PX}px 0px` });
+      }
+      // First page loads right away; the section stays hidden if the
+      // catalog is empty or the call fails. Then scrolling takes over.
+      apLoadNext().then(()=>{
+        if (st.observer && !st.done) st.observer.observe(sentinel);
+      });
+    }
 
     init();
 </script>

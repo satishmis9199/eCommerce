@@ -4,9 +4,11 @@ import com.e_commerce.eCommerce.CustomAnnotation.RequiresFeature;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.dto.response.FestivalBannerResponseDto;
+import com.e_commerce.eCommerce.dto.response.PagedResponse;
 import com.e_commerce.eCommerce.service.CustomUserDetail;
 import com.e_commerce.eCommerce.service.FestivalBannerService;
 import com.e_commerce.eCommerce.service.ProductService;
+import com.e_commerce.eCommerce.service.UserDashBoardService;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +23,7 @@ import java.util.List;
 public class ProductController {
     private final ProductService productService;
     private final FestivalBannerService festivalBannerService;
+    private final UserDashBoardService userDashBoardService;
     @GetMapping("festival-banner/active")
     @RequiresFeature("FESTIVAL_BANNER")
     public ResponseEntity<ApiResponse<FestivalBannerResponseDto>> getActiveFestivalBanner() {
@@ -73,6 +76,36 @@ public class ProductController {
                     ));
         }
     }
+
+    @RequiresFeature("PRODUCT_MANAGEMENT")
+    @GetMapping("all-products")
+    public ResponseEntity<ApiResponse<PagedResponse<ProductCardResponseDTO>>> getAllProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        try {
+            int safePage = Math.max(page, 0);
+            int safeSize = Math.min(Math.max(size, 1), 50); // never let a client ask for 10,000 rows
+            PagedResponse<ProductCardResponseDTO> result = userDashBoardService.findAllProducts(safePage, safeSize);
+            return ResponseEntity.ok(
+                    new ApiResponse<>(
+                            true,
+                            "Products fetched",
+                            result
+                    )
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(
+                            new ApiResponse<>(
+                                    false,
+                                    e.getMessage(),
+                                    null
+                            )
+                    );
+        }
+    }
+    // =========================================================================
+
     @RequiresFeature("PRODUCT_MANAGEMENT")
     @GetMapping("products/{productId}")
     public ResponseEntity<ApiResponse<ProductResponseDTOs>> getProductByProductId(@PathVariable Long productId) {
@@ -145,7 +178,7 @@ public class ProductController {
     }
 
     @PostMapping("/orders/{orderId}/items/review")
-     @RequiresFeature("PRODUCT_REVIEWS")
+    @RequiresFeature("PRODUCT_REVIEWS")
     public ResponseEntity<ApiResponse<?>> postReview(@AuthenticationPrincipal CustomUserDetail userDetail, @RequestBody ReviewRequetDTO reviewRequetDTO, @PathVariable String orderId) {
         try {
             String message = productService.addreviewToProduct(userDetail, reviewRequetDTO, orderId);

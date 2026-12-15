@@ -4,6 +4,8 @@ import com.e_commerce.eCommerce.dto.ProductResponseDTO;
 import com.e_commerce.eCommerce.entity.Product;
 import com.e_commerce.eCommerce.entity.ProductStatus;
 import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -77,7 +79,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
 
     List<Product> findAllByTenantIdAndStatus(String tenant, ProductStatus productStatus);
-
+    Page<Product> findAllByTenantIdAndStatus(String tenantId, ProductStatus status, Pageable pageable);
     List<Product> findAllByTenantIdAndStatusAndFeatured(String tenant, ProductStatus productStatus, boolean b);
 
     List<Product> findAllByTenantIdAndStatusAndCategoryId(String tenantId, ProductStatus productStatus, Long categoryId);
@@ -217,5 +219,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Long totalLowStockProducts(
             @Param("tenantId") String tenantId
     );
+
+    Page<Product> findByTenantId(String tenantId, Pageable pageable);
 }
 
