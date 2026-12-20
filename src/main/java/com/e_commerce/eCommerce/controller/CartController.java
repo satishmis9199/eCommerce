@@ -96,7 +96,7 @@ public class CartController {
     @GetMapping("/u1/v1/address")
     public ResponseEntity<ApiResponse<List<AddressResponseDTO>>> getAddress(@AuthenticationPrincipal CustomUserDetail userDetail) {
         try {
-            List<AddressResponseDTO> addressResponseDTO = cartService.getAllAdress(userDetail);
+            List<AddressResponseDTO> addressResponseDTO = cartService.getAllAddress(userDetail);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(
                             new ApiResponse<>(
