@@ -875,6 +875,15 @@
         .address-card .addr-label{font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px;margin-bottom:3px;}
         .address-card .addr-default-tag{font-size:10px;font-weight:700;color:var(--success);background:var(--success-bg);padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em;}
         .address-card .addr-line{font-size:13px;color:var(--muted);line-height:1.5;}
+        .pincode-status{font-size:12.5px;margin-top:6px;font-weight:600;}
+        .pincode-status.loading{color:var(--muted);}
+        .pincode-status.ok{color:var(--success);}
+        .pincode-status.bad{color:var(--danger);}
+        .address-card.undeliverable{opacity:.6;cursor:not-allowed;border-style:dashed;}
+        .address-card.undeliverable:hover{border-color:var(--border);}
+        .addr-undeliverable-tag{font-size:10px;font-weight:700;color:var(--danger);background:var(--danger-bg);padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em;}
+        .address-warning{background:var(--danger-bg);color:var(--danger);border-radius:var(--radius-sm);padding:10px 12px;font-size:13px;font-weight:600;margin-bottom:12px;}
+        #addressForm button[type="submit"]:disabled{opacity:.55;cursor:not-allowed;}
         .address-list{display:flex;flex-direction:column;gap:10px;margin-bottom:14px;}
         .address-empty{
           display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:30px 16px;
@@ -2107,8 +2116,9 @@
                 <div class="field-row">
                     <div class="field" id="addrPostalCodeField">
                         <label for="addrPostalCode">Postal Code</label>
-                        <input type="text" id="addrPostalCode" placeholder="226010">
+                        <input type="text" id="addrPostalCode" placeholder="226010" inputmode="numeric" maxlength="6" autocomplete="postal-code">
                         <div class="field-error">Please enter a valid 6-digit postal code.</div>
+                        <div class="pincode-status" id="addrPincodeStatus" aria-live="polite"></div>
                     </div>
                     <div class="field" id="addrCountryField">
                         <label for="addrCountry">Country</label>
@@ -2156,6 +2166,7 @@
    const url_cart="/user/u1/v1/cartItems";
    const myOrders="/user/u1/v1/orders/myOrders";
    const url_address="/user/u1/v1/address";
+   const url_pincode = (pin) => `/user/u1/v1/address/check-pincode?pincode=${encodeURIComponent(pin)}`;
    const order_checkout="/user/u1/v1/checkout";
    const deleteCartItem = (itemId) =>
   `/user/u1/v1/cart/items/${itemId}`;
@@ -5719,6 +5730,7 @@ document.getElementById("newsletterForm").addEventListener("submit", async (e) =
                     ${escapeHtml(a.label || "Address")}
                     ${a.isDefault?' <span class="addr-default-tag">Default</span>':''}
                     ${addressTypeTag(a)}
+                    ${isAddressDeliverable(a) ? '' : '<span class="addr-undeliverable-tag">Not deliverable</span>'}
                   </div>
                   <div style="font-size:13px;font-weight:600;color:var(--ink-soft);">${escapeHtml(addressContactLine(a))}</div>
                   <div style="font-size:13px;color:var(--muted);">${escapeHtml(addressFullLine(a))}</div>
@@ -6108,6 +6120,68 @@ else if (pageId === "change-password") {
     --------------------------------------------------------------------- */
 
     /* ---- Delivery address (frontend-only until an addresses API exists) ---- */
+    /* ---- Pincode deliverability check ---- */
+    let pincodeState = { pin: "", deliverable: false, checking: false };
+    let pincodeReqId = 0; // purane/slow responses ko ignore karne ke liye
+
+    // Field missing (purane addresses) = deliverable maana jaata hai; backend phir bhi checkout par rokta hai.
+    function isAddressDeliverable(a){ return a.isDeliverable !== false; }
+
+    function setPincodeStatus(kind, text){
+      const el = document.getElementById("addrPincodeStatus");
+      if (!el) return;
+      el.className = "pincode-status" + (kind ? " " + kind : "");
+      el.textContent = text || "";
+    }
+
+    function updateSaveAddressBtn(){
+      const btn = document.querySelector('#addressForm button[type="submit"]');
+      if (btn) btn.disabled = !pincodeState.deliverable || pincodeState.checking;
+    }
+
+    function resetPincodeCheck(){
+      pincodeReqId++;
+      pincodeState = { pin: "", deliverable: false, checking: false };
+      setPincodeStatus("", "");
+      updateSaveAddressBtn();
+    }
+
+    async function checkPincode(pin){
+      const reqId = ++pincodeReqId;
+      pincodeState = { pin, deliverable: false, checking: true };
+      setPincodeStatus("loading", "Checking delivery availability…");
+      updateSaveAddressBtn();
+
+      try{
+        const res = await apiRequest(url_pincode(pin), { method: "GET" }, { silentError: true });
+        if (reqId !== pincodeReqId) return; // user ne pincode badal diya
+
+        const d = res && res.data;
+        if (res && res.success && d && d.isDeliverable){
+          pincodeState = { pin, deliverable: true, checking: false };
+          // City/State auto-fill (user baad mein edit kar sakta hai)
+          if (d.city)  document.getElementById("addrCity").value  = d.city;
+          if (d.state) document.getElementById("addrState").value = d.state;
+          setPincodeStatus("ok", "✓ Delivery available" + (d.estimatedDays ? ` · about ${d.estimatedDays} days` : ""));
+        } else {
+          pincodeState = { pin, deliverable: false, checking: false };
+          setPincodeStatus("bad", (d && d.message) || (res && res.message) || "Sorry, we don't deliver to this pincode yet.");
+        }
+      }catch(e){
+        if (reqId !== pincodeReqId) return;
+        pincodeState = { pin, deliverable: false, checking: false };
+        setPincodeStatus("bad", "Couldn't check this pincode. Please try again.");
+      }
+      updateSaveAddressBtn();
+    }
+
+    document.getElementById("addrPostalCode").addEventListener("input", (e)=>{
+      const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+      e.target.value = v;
+      if (v.length < 6){ resetPincodeCheck(); return; }
+      checkPincode(v);
+    });
+
     let addressModalContext = "checkout"; // "checkout" | "account" — where to refresh after saving
 
     async function ensureAddressesLoaded(force){
@@ -6123,9 +6197,12 @@ else if (pageId === "change-password") {
         console.error(e);
         AppState.addresses = [];
       }
-      if (!AppState.selectedAddressId && AppState.addresses.length){
-        const def = AppState.addresses.find(a=>a.isDefault) || AppState.addresses[0];
-        AppState.selectedAddressId = String(def.id);
+      // Sirf deliverable address hi auto-select hoga
+      const usable  = AppState.addresses.filter(isAddressDeliverable);
+      const current = AppState.addresses.find(a => String(a.id) === AppState.selectedAddressId);
+      if (!current || !isAddressDeliverable(current)){
+        const def = usable.find(a => a.isDefault) || usable[0];
+        AppState.selectedAddressId = def ? String(def.id) : null;
       }
       AppState.addressesLoaded = true;
     }
@@ -6134,6 +6211,7 @@ else if (pageId === "change-password") {
       addressModalContext = context || "checkout";
       const form = document.getElementById("addressForm");
       form.reset();
+      resetPincodeCheck();
       document.getElementById("addrCountry").value = "India";
       ["addrFullNameField","addrLabelField","addrMobileField","addrAltMobileField",
        "addrLine1Field","addrLine2Field","addrLandmarkField","addrCityField",
@@ -6180,6 +6258,12 @@ else if (pageId === "change-password") {
         if (!ok) allOk = false;
       });
       if (!allOk) return;
+
+      // Pincode verify hua hai aur wahi pincode hai jo form mein hai?
+      if (!pincodeState.deliverable || pincodeState.pin !== postalCode){
+        toast("Please enter a deliverable pincode to save this address.", "error");
+        return;
+      }
 
       // This shape mirrors the backend's Address entity field-for-field.
       // id/userId/tenantId/rowState/createdAt/updatedAt are NOT sent —
@@ -6278,21 +6362,38 @@ else if (pageId === "change-password") {
         if (btn) btn.addEventListener("click", ()=>openAddressModal("checkout"));
         return;
       }
-      el.innerHTML = `<div class="address-list">` + AppState.addresses.map(a=>`
-        <div class="address-card ${String(a.id)===AppState.selectedAddressId?'selected':''}" data-address-id="${a.id}">
+      const hasUsable = AppState.addresses.some(isAddressDeliverable);
+      el.innerHTML =
+        (!hasUsable
+          ? `<div class="address-warning">None of your saved addresses are deliverable. Please add a new address with a serviceable pincode.</div>`
+          : ``) +
+        `<div class="address-list">` + AppState.addresses.map(a=>{
+          const ok = isAddressDeliverable(a);
+          return `
+        <div class="address-card ${String(a.id)===AppState.selectedAddressId?'selected':''} ${ok?'':'undeliverable'}" data-address-id="${a.id}" data-deliverable="${ok}">
           <div class="addr-radio"></div>
           <div>
-            <div class="addr-label">${escapeHtml(a.label || "Address")}${a.isDefault?'<span class="addr-default-tag">Default</span>':''}${addressTypeTag(a)}</div>
+            <div class="addr-label">${escapeHtml(a.label || "Address")}${a.isDefault?'<span class="addr-default-tag">Default</span>':''}${addressTypeTag(a)}${ok?'':'<span class="addr-undeliverable-tag">Not deliverable</span>'}</div>
             <div class="addr-line" style="font-weight:600;color:var(--ink-soft);">${escapeHtml(addressContactLine(a))}</div>
             <div class="addr-line">${escapeHtml(addressFullLine(a))}</div>
+            ${ok ? '' : `<div class="addr-line" style="color:var(--danger);margin-top:4px;">We don't deliver to this pincode.</div>`}
           </div>
-        </div>`).join("") + `</div>`;
+        </div>`;
+        }).join("") + `</div>
+        <button class="btn btn-ghost btn-sm" id="listAddAddressBtn" style="margin-top:12px;">+ Add New Address</button>`;
+
       el.querySelectorAll("[data-address-id]").forEach(card=>{
         card.addEventListener("click", ()=>{
+          if (card.dataset.deliverable === "false"){
+            toast("We can't deliver to this address. Please choose or add another one.", "error");
+            return;
+          }
           AppState.selectedAddressId = card.dataset.addressId;
           renderCheckoutAddressList();
         });
       });
+      const listAddBtn = document.getElementById("listAddAddressBtn");
+      if (listAddBtn) listAddBtn.addEventListener("click", ()=>openAddressModal("checkout"));
     }
 
     /* ---- Payment method selection ---- */
@@ -6342,6 +6443,11 @@ else if (pageId === "change-password") {
       if (!AppState.cart.length){ toast("Your cart is empty.", "error"); return; }
       if (!AppState.selectedAddressId){
         toast("Please add a delivery address to continue.", "error");
+        return;
+      }
+      const chosenAddr = AppState.addresses.find(a => String(a.id) === AppState.selectedAddressId);
+      if (!chosenAddr || !isAddressDeliverable(chosenAddr)){
+        toast("The selected address isn't deliverable. Please choose a different address.", "error");
         return;
       }
       if (!AppState.paymentMethod){

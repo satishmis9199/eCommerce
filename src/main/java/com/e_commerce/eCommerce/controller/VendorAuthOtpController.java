@@ -82,8 +82,6 @@ public class VendorAuthOtpController {
 
             userEmail = userEmail.trim().toLowerCase();
 
-
-
             if (tenantId == null || tenantId.isBlank()) {
                 return ResponseEntity
                         .badRequest()
@@ -129,7 +127,7 @@ public class VendorAuthOtpController {
             );
 
             EmailRequestDto emailRequest = EmailRequestDto.builder()
-                    .to(user.getEmail())
+                    .to(userEmail)
                     .subject("Otp Verification")
                     .text("")
                     .templateName("otp-login")

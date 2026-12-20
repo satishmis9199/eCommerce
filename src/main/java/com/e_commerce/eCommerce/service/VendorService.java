@@ -285,7 +285,6 @@ public class VendorService {
         if (vendor.isEmpty()) {
             throw new RuntimeException("Invalid vendor");
         }
-//        List<User> users = userRepos.findAllByTenantIdAndVendorId(tenantid, vendor.get().getId());
         List<CustomerListResponseDTO> customerListResponseDTOS = userRepos.getCustomerList(tenantid, vendor.get().getId());
         return customerListResponseDTOS;
 

@@ -6,6 +6,7 @@ import com.e_commerce.eCommerce.constants.GlobalConstants;
 import com.e_commerce.eCommerce.controller.CartController;
 import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.dto.request.EmailRequestDto;
+import com.e_commerce.eCommerce.dto.response.PincodeCheckResponse;
 import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.enums.NotificationType;
 import com.e_commerce.eCommerce.event.OrderCreatedEvent;
@@ -32,10 +33,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,6 +61,7 @@ public class CartsService {
     private final EmailService emailService;
     private  final UserRepos userRepos;
     private final AuditLogService auditLogService;
+    private final VendorDeliveryPincodeRepository vendorDeliveryPincodeRepository;
 
 
     private final String keySecret = "yg04Jq5QC2yDIvBMWCslo1VC";
@@ -309,7 +308,7 @@ public class CartsService {
                 .build();
     }
 
-    public List<AddressResponseDTO> getAllAdress(CustomUserDetail userDetail) {
+    public List<AddressResponseDTO> getAllAddress(CustomUserDetail userDetail) {
 
         if (userDetail == null) {
             throw new RuntimeException("Please login first.");
@@ -323,7 +322,7 @@ public class CartsService {
             throw new RuntimeException("Invalid tenant.");
         }
 
-        vendorRepository.findByTenantId(tenantId)
+        Vendor vendor = vendorRepository.findByTenantId(tenantId)
                 .orElseThrow(() -> new RuntimeException("Vendor does not exist."));
 
         List<Address> addresses = addressRepository
@@ -333,30 +332,41 @@ public class CartsService {
                         1
                 );
 
+        Set<String> deliverablePincodes = getDeliveryPincodes();
+
         return addresses.stream()
-                .map(address -> AddressResponseDTO.builder()
-                        .id(address.getId())
-                        .userId(address.getUserId())
-                        .tenantId(address.getTenantId())
-                        .label(address.getLabel())
-                        .fullName(address.getFullName())
-                        .mobileNumber(address.getMobileNumber())
-                        .alternateMobile(address.getAlternateMobile())
-                        .addressLine1(address.getAddressLine1())
-                        .addressLine2(address.getAddressLine2())
-                        .landmark(address.getLandmark())
-                        .city(address.getCity())
-                        .state(address.getState())
-                        .postalCode(address.getPostalCode())
-                        .country(address.getCountry())
-                        .addressType(address.getAddressType())
-                        .isDefault(address.getIsDefault())
-                        .rowState(address.getRowState())
-                        .createdAt(address.getCreatedAt())
-                        .updatedAt(address.getUpdatedAt())
-                        .build())
+                .map(address -> {
+
+                    boolean isDeliverable =
+                            deliverablePincodes.contains(address.getPostalCode());
+
+                    return AddressResponseDTO.builder()
+                            .id(address.getId())
+                            .userId(address.getUserId())
+                            .tenantId(address.getTenantId())
+                            .label(address.getLabel())
+                            .fullName(address.getFullName())
+                            .mobileNumber(address.getMobileNumber())
+                            .alternateMobile(address.getAlternateMobile())
+                            .addressLine1(address.getAddressLine1())
+                            .addressLine2(address.getAddressLine2())
+                            .landmark(address.getLandmark())
+                            .city(address.getCity())
+                            .state(address.getState())
+                            .postalCode(address.getPostalCode())
+                            .country(address.getCountry())
+                            .addressType(address.getAddressType())
+                            .isDefault(address.getIsDefault())
+                            .isDeliverable(isDeliverable)
+                            .rowState(address.getRowState())
+                            .createdAt(address.getCreatedAt())
+                            .updatedAt(address.getUpdatedAt())
+                            .build();
+                })
                 .toList();
     }
+
+
 
     @Transactional
     public CheckoutResponseDTO placeOrder(CustomUserDetail userDetail,
@@ -1037,4 +1047,36 @@ public class CartsService {
         return address.get();
     }
 
+    public PincodeCheckResponse checkAvailability(String pincode, String tenantId) {
+        if (pincode == null || pincode.isBlank()) {
+            throw new RuntimeException("Invalid Pincode");
+        }
+        final String pin = pincode.trim();
+        boolean checkEnabled = true;
+
+        if (!checkEnabled) {
+            return new PincodeCheckResponse(pin, true, null, null, null, "Delivery available");
+        }
+        if(pin.equalsIgnoreCase("847203")){
+            return new PincodeCheckResponse("847203",true,"Darbhanga","Bihar"
+            ,1,"Deliverable");
+        }
+        return new PincodeCheckResponse(
+                        pin, false, null, null, null,
+                       "Sorry, we don't deliver to this pincode yet.");
+
+//        return vendorDeliveryPincodeRepository
+//                .findByTenantIdAndPincodeAndIsActiveTrue(tenantId, pin)
+//                .map(p -> new PincodeCheckResponse(
+//                        pin, true, p.getCity(), p.getState(),
+//                        p.getEstimatedDays(), "Delivery available"))
+//                .orElseGet(() -> new PincodeCheckResponse(
+//                        pin, false, null, null, null,
+//                        "Sorry, we don't deliver to this pincode yet."));
+    }
+        private Set<String> getDeliveryPincodes() {
+            Set<String> supportedPincode=new HashSet<>();
+            supportedPincode.add("847203");
+            return supportedPincode;
+        }
 }

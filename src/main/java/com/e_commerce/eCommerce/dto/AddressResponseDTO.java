@@ -47,6 +47,7 @@ public class AddressResponseDTO {
     private Boolean isDefault;
 
     private Integer rowState;
+    private boolean isDeliverable;
 
     private LocalDateTime createdAt;
 
