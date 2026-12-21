@@ -6124,8 +6124,8 @@ else if (pageId === "change-password") {
     let pincodeState = { pin: "", deliverable: false, checking: false };
     let pincodeReqId = 0; // purane/slow responses ko ignore karne ke liye
 
-    // Field missing (purane addresses) = deliverable maana jaata hai; backend phir bhi checkout par rokta hai.
-    function isAddressDeliverable(a){ return a.isDeliverable !== false; }
+    // Sirf backend se aaya isDeliverable === true wala address select ho sakta hai. Flag false ya missing = Not deliverable.
+    function isAddressDeliverable(a){ return a.isDeliverable === true; }
 
     function setPincodeStatus(kind, text){
       const el = document.getElementById("addrPincodeStatus");
