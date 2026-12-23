@@ -445,20 +445,16 @@ public class ProductService {
 
         }
         HashMap<Long, HashMap<Long, String>> customerDetail = getAllCustomerWithOrder(tenantId);
-        List<Order> orderList = orderRepository.findAllByTenantIdAndReturnStatus(tenantId, ReturnStatus.NONE);
+        List<Order> orderList = orderRepository.findAllByTenantIdAndReturnStatusOrderByCreatedAtDesc(tenantId, ReturnStatus.NONE);
         List<OrderResponseDto> orderResponseDto = new ArrayList<>();
         for (Order order : orderList) {
             String customerName = "";
-
             if (customerDetail != null) {
-
                 HashMap<Long, String> userDetail = customerDetail.get(order.getUserId());
-
                 if (userDetail != null) {
                     customerName = userDetail.getOrDefault(order.getUserId(), "N/A");
                 }
             }
-
             OrderResponseDto orderResponseDto1 = new OrderResponseDto();
             List<OrderItemDTo> orderItemsDto = new ArrayList<>();
             orderResponseDto1.setOrderNo(order.getId());

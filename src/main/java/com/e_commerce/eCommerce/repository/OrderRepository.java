@@ -37,8 +37,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Order findByidAndTenantId(Long orderId, String tenantId);
 
-    List<Order> findAllByTenantIdAndReturnStatus(String tenantId, ReturnStatus returnStatus);
-
+    List<Order> findAllByTenantIdAndReturnStatusOrderByCreatedAtDesc(
+            String tenantId,
+            ReturnStatus returnStatus
+    );
     Order findByTenantIdAndOrderNumberAndUserId(String tenantId, String orderId, Long id);
 
     Optional<Order> findTopByTenantIdOrderByCreatedAtDesc(String tenantId);
