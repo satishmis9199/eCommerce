@@ -5088,6 +5088,21 @@ async function removeCartItem(itemId){
     document.getElementById("loginRequiredContinueBtn").addEventListener("click", ()=> closeOverlay("loginRequiredOverlay"));
 
     /* Runs after any successful login / register / Google sign-in. */
+    // Dual auth: backend requiresSecondFactor bheje to redirectUrl par le jao.
+    // Sirf same-origin URL allow hai (open redirect se bachav).
+    function redirectForSecondFactor(res){
+      if (!res || res.requiresSecondFactor !== true) return false;
+      let target = null;
+      try { target = new URL(res.redirectUrl || "", window.location.origin); } catch (e) {}
+      if (!res.redirectUrl || !target || target.origin !== window.location.origin){
+        toast("Second-step verification could not be opened. Please try again.", "error");
+        return true;
+      }
+      toast(res.message || "Please complete second-level authentication.", "success");
+      window.location.assign(target.href);
+      return true;
+    }
+
     async function onAuthSuccess(message){
       closeOverlay("authOverlay");
       document.getElementById("loginForm").reset();
@@ -5124,7 +5139,8 @@ async function removeCartItem(itemId){
         const payload = isEmail
           ? { email: idf, identifier: idf, username: idf, password: pw }
           : { mobileNumber: cleanMobile(idf), identifier: cleanMobile(idf), username: cleanMobile(idf), password: pw };
-        await apiRequest(API_ENDPOINTS.login, { method:"POST", body: JSON.stringify(payload) }, { silentError:true });
+        const res = await apiRequest(API_ENDPOINTS.login, { method:"POST", body: JSON.stringify(payload) }, { silentError:true });
+        if (redirectForSecondFactor(res)) return;
         await onAuthSuccess("Welcome back!");
       }catch(err){
         toast(err.status === 401 || err.status === 400 ? "Invalid email/mobile or password." : (err.message || "Login failed. Please try again."), "error");
@@ -5189,7 +5205,8 @@ async function removeCartItem(itemId){
     async function handleGoogleCredential(resp){
       if (!resp || !resp.credential) return;
       try{
-        await apiRequest(API_ENDPOINTS.googleAuth, { method:"POST", body: JSON.stringify({ idToken: resp.credential }) }, { silentError:true });
+        const res = await apiRequest(API_ENDPOINTS.googleAuth, { method:"POST", body: JSON.stringify({ idToken: resp.credential }) }, { silentError:true });
+        if (redirectForSecondFactor(res)) return;
         await onAuthSuccess("Signed in with Google");
       }catch(err){
         toast(err.message || "Google sign-in failed. Please try again.", "error");
@@ -6125,7 +6142,7 @@ else if (pageId === "change-password") {
     let pincodeReqId = 0; // purane/slow responses ko ignore karne ke liye
 
     // Sirf backend se aaya isDeliverable === true wala address select ho sakta hai. Flag false ya missing = Not deliverable.
-    function isAddressDeliverable(a){ return a.isDeliverable === true; }
+    function isAddressDeliverable(a){ return a.deliverable === true || a.isDeliverable === true; }
 
     function setPincodeStatus(kind, text){
       const el = document.getElementById("addrPincodeStatus");
@@ -6157,7 +6174,7 @@ else if (pageId === "change-password") {
         if (reqId !== pincodeReqId) return; // user ne pincode badal diya
 
         const d = res && res.data;
-        if (res && res.success && d && d.isDeliverable){
+        if (res && res.success && d && (d.deliverable === true || d.isDeliverable === true)){
           pincodeState = { pin, deliverable: true, checking: false };
           // City/State auto-fill (user baad mein edit kar sakta hai)
           if (d.city)  document.getElementById("addrCity").value  = d.city;
