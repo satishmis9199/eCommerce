@@ -16,5 +16,6 @@ public class VendorFeatureSettingsRequest {
     private Boolean wishlistEnabled;
     private Boolean reviewsEnabled;
     private Boolean chatEnabled;
+    private Boolean pincodeCheckEnabled;
     private Boolean couponsEnabled;
 }

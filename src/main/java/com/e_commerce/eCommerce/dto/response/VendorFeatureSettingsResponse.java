@@ -19,5 +19,6 @@ public class VendorFeatureSettingsResponse {
     private boolean reviewsEnabled;
     private boolean chatEnabled;
     private boolean couponsEnabled;
+    private boolean pincodeCheckEnabled;
     private LocalDateTime updatedAt;
 }

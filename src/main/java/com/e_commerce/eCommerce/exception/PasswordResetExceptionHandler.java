@@ -182,7 +182,7 @@ public class PasswordResetExceptionHandler {
                 );
     }
     @ExceptionHandler(EmailConfigDoesNotExistException.class)
-    public ResponseEntity<ApiResponse<?>> emailConfigNot(AddressNotFoundExecption exist){
+    public ResponseEntity<ApiResponse<?>> emailConfigNot(EmailConfigDoesNotExistException exist){
         exist.printStackTrace();
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(
@@ -192,7 +192,22 @@ public class PasswordResetExceptionHandler {
                         )
                 );
     }
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalState(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT) // ya HttpStatus.BAD_REQUEST
+                .body(new ApiResponse<>(false, ex.getMessage()));
+    }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse<>(false, ex.getMessage()));
+    }
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRuntime(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse<>(false, ex.getMessage()));
+    }
 
 
 }

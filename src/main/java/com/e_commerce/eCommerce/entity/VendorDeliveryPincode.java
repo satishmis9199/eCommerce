@@ -49,16 +49,9 @@ public class VendorDeliveryPincode {
     @Builder.Default
     private BigDecimal deliveryCharge = BigDecimal.ZERO;
 
-    @Column(name = "min_order_amount", precision = 10, scale = 2)
-    @Builder.Default
-    private BigDecimal minOrderAmount = BigDecimal.ZERO;
-
-    @Column(name = "estimated_delivery_minutes")
-    private Integer estimatedDeliveryMinutes;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
-
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

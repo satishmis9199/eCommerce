@@ -53,4 +53,13 @@ public interface VendorRepository extends JpaRepository<Vendor, Long> {
 
 
     List<Vendor> findAllByActive(boolean value);
+    @Query("""
+            SELECT v.isPincodeDeliverable from 
+            Vendor v where v.tenantId =:tenantId AND v.active=true
+            """)
+    boolean vendorEnabledDelivery(@Param("tenantId") String TenantId);
+    @Query("""
+            SELECT v.isPincodeDeliverable from Vendor v where v.tenantId =:tenantId
+            """)
+    boolean findPincodeCheck(@Param("tenantId") String tenantId);
 }

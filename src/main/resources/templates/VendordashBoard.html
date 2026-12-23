@@ -21,6 +21,71 @@
           --sidebar-w:260px; --topbar-h:70px; --radius:12px; --radius-lg:18px; --radius-xl:24px;
           --shadow:0 4px 24px rgba(0,0,0,0.4); --shadow-lg:0 8px 40px rgba(0,0,0,0.6); --transition:0.22s cubic-bezier(.4,0,.2,1);
         }
+
+#addPincodeModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.55);
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+}
+
+#addPincodeModal.show {
+    display: flex;
+}
+
+#addPincodeModal .modal-content {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 24px;
+}
+
+#addPincodeModal .modal-header,
+#addPincodeModal .modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#addPincodeModal .form-group {
+    margin: 16px 0;
+}
+
+#addPincodeModal label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: 600;
+}
+
+#addPincodeModal input:not([type="checkbox"]) {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border-radius: 7px;
+    box-sizing: border-box;
+}
+
+#addPincodeModal .modal-actions button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    background: var(--bg-input);
+    color: var(--text-primary);
+}
+
         .upload-loader{position:fixed;inset:0;background:rgba(6,9,16,0.6);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:center;z-index:99999;transition:opacity var(--transition);}
         .upload-loader.hidden{display:none;}
         .loader-box{background:var(--bg-card);border:1px solid var(--border);box-shadow:var(--shadow-lg);padding:26px 34px;border-radius:var(--radius-lg);text-align:center;min-width:240px;color:var(--text-primary);font-size:13.5px;font-weight:500;}
@@ -811,6 +876,11 @@
                     </a>
                 </li>
                 <li data-page="banners"><a href="#"><i class="fa-solid fa-images"></i><span>Banners</span></a></li>
+
+                <li data-page="deliveryPincodes"><a href="javascript:void(0)" onclick="switchPage('deliveryPincodes')"><i class="fa-solid fa-map-location-dot"></i>
+                    <span>Delivery Pincodes</span>
+                </a>
+                </li>
                 <li data-page="sponsoredAds"><a href="#"><i class="fa-solid fa-rectangle-ad"></i><span>Sponsored Ads</span></a></li>
                 <li data-page="notices"><a href="#"><i class="fa-solid fa-bullhorn"></i><span>Notices</span></a></li>
                 <li data-page="festivalBanners"><a href="#"><i class="fa-solid fa-star"></i><span>Festival Banners</span></a></li>
@@ -879,6 +949,118 @@
         <section class="dashboard-body">
 
             <!-- ================= OVERVIEW ================= -->
+            <!-- ================= DELIVERY PINCODES ================= -->
+            <section class="page-section" id="page-deliveryPincodes">
+
+                <div class="section-header">
+                    <div>
+                        <div class="breadcrumb">
+                            <span>Home</span>
+                            <i class="fa-solid fa-chevron-right"></i>
+                            <span>Delivery Pincodes</span>
+                        </div>
+
+                        <h1>Delivery Pincodes</h1>
+                        <p>Manage the locations where your store provides delivery.</p>
+                    </div>
+
+                    <div class="header-actions">
+                        <button class="primary-btn" onclick="openAddPincodeModal()">
+                            <i class="fa-solid fa-plus"></i>
+                            Add Pincode
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-card">
+                    <div class="card-header">
+                        <h2>Delivery Areas</h2>
+                        <p>Manage your serviceable delivery locations.</p>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>Pincode</th>
+                                <th>City</th>
+                                <th>State</th>
+                                <th>Delivery Charge</th>
+                                <th>Estimated Days</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+
+                            <tbody id="deliveryPincodeTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <div class="modal" id="addPincodeModal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>Add Delivery Pincode</h2>
+                        <button type="button" onclick="closeAddPincodeModal()">
+                            &times;
+                        </button>
+                    </div>
+
+                    <form id="addPincodeForm" onsubmit="saveDeliveryPincode(event)">
+
+                        <div class="form-group">
+                            <label>Pincode *</label>
+                            <input type="text" id="pincode" maxlength="6"
+                                   pattern="[0-9]{6}" placeholder="Enter 6 digit pincode"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>City</label>
+                            <input type="text" id="city" placeholder="Enter city">
+                        </div>
+
+                        <div class="form-group">
+                            <label>State</label>
+                            <input type="text" id="state" placeholder="Enter state">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Delivery Charge</label>
+                            <input type="number" id="deliveryCharge"
+                                   min="0" step="0.01" value="0" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Estimated Days</label>
+                            <input type="number" id="estimatedDays"
+                                   min="1" placeholder="e.g. 2" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="isActive" checked>
+                                Active
+                            </label>
+                        </div>
+
+                        <div class="modal-actions">
+                            <button type="button" onclick="closeAddPincodeModal()">
+                                Cancel
+                            </button>
+
+                            <button type="submit" id="savePincodeBtn">
+                                Save Pincode
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+
             <section class="page-section active" id="page-overview">
                 <div class="section-header fade-up">
                     <div>
@@ -947,6 +1129,7 @@
                         <div class="card-icon"><i class="fa-solid fa-wallet"></i></div>
                     </div>
                 </div>
+
 
                 <!-- ================= SALES REPORT (Excel export) ================= -->
                 <section class="report-panel fade-up fade-up-2" id="salesReportSection">
@@ -2435,6 +2618,14 @@
                             </div>
 
                             <div class="ft-list">
+                                <div class="ft-row">
+                                    <div class="ft-icon"><i class="fa-solid fa-map-location-dot"></i></div>
+                                    <div class="ft-text"><h4>Pincode Delivery Check</h4><p>Deliver only to the pincodes you have added.</p></div>
+                                    <div style="display:flex;gap:14px;">
+                                        <label><input type="radio" name="ftPincode" id="ftPincodeOn" checked disabled> Enable</label>
+                                        <label><input type="radio" name="ftPincode" id="ftPincodeOff" disabled> Disable</label>
+                                    </div>
+                                </div>
                                 <div class="ft-row">
                                     <div class="ft-icon"><i class="fa-solid fa-credit-card"></i></div>
                                     <div class="ft-text"><h4>Online Payment</h4><p>Let customers pay online at checkout.</p></div>
@@ -4421,6 +4612,76 @@ function toFestivalBannerDatetimeLocal(dateStr) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function openAddPincodeModal() {
+    document.getElementById('addPincodeForm').reset();
+    document.getElementById('isActive').checked = true;
+
+    document.getElementById('addPincodeModal').classList.add('show');
+}
+
+function closeAddPincodeModal() {
+    document.getElementById('addPincodeModal').classList.remove('show');
+}
+
+async function saveDeliveryPincode(event) {
+    event.preventDefault();
+
+    const saveBtn = document.getElementById('savePincodeBtn');
+
+    const payload = {
+        pincode: document.getElementById('pincode').value.trim(),
+        city: document.getElementById('city').value.trim(),
+        state: document.getElementById('state').value.trim(),
+        deliveryCharge: Number(document.getElementById('deliveryCharge').value),
+        estimatedDays: Number(document.getElementById('estimatedDays').value),
+        isActive: document.getElementById('isActive').checked
+    };
+
+    if (!/^\d{6}$/.test(payload.pincode)) {
+        alert('Please enter a valid 6 digit pincode');
+        return;
+    }
+
+    try {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+
+        const response = await fetch('/vendor/u1/v1/delivery-pincodes', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            credentials: 'include',
+            body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            showToast(
+                'error',
+                'Delivery Pincodes',
+                result.message || 'Failed to save pincode'
+            );
+            return;
+        }
+
+        alert(result.message || 'Delivery pincode added successfully!');
+
+        closeAddPincodeModal();
+
+        await loadDeliveryPincodes();
+
+    } catch (error) {
+        console.error('Save pincode error:', error);
+        alert(error.message || 'Something went wrong');
+
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Pincode';
+    }
+}
+
+
 function editFestivalBanner(id) {
     const b = festivalBannerList.find(item => item.id === id);
     if (!b) {
@@ -4581,8 +4842,8 @@ function renderNotices(list = noticeList) {
                     <small style="color:var(--text-muted);margin-top:3px;white-space:normal;">${escapeHtml(n.noticeText)}</small>
                 </div>
             </td>
-            <td>${noticeLocationLabels[n.displayLocation] || n.displayLocation || ''}</td>
-            <td>${noticeTypeLabels[n.type] || n.type || ''}</td>
+            <td>${escapeHtml(noticeLocationLabels[n.displayLocation] || n.displayLocation || '')}</td>
+            <td>${escapeHtml(noticeTypeLabels[n.type] || n.type || '')}</td>
             <td>${n.priority ?? 0}</td>
             <td style="font-size:12px;">${schedule}</td>
             <td><span class="status ${state}">${noticeStateLabel(state)}</span></td>
@@ -4656,7 +4917,15 @@ async function downloadExcelFromApi({ url, fallbackName, button, busyHtml, error
 
         const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
 
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 403) {
+            const data = await response.json().catch(() => ({}));
+            if (data.redirectUrl) {
+                window.location.href = data.redirectUrl + '?message=' + encodeURIComponent(data.message || 'Access Denied');
+                return null;
+            }
+            throw new Error(data.message || 'You do not have access to this feature.');
+        }
+        if (response.status === 401) {
             throw new Error(expired);
         }
 
@@ -4801,137 +5070,6 @@ function updateReportRangeHint() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initReportFilter);
 else initReportFilter();
-async function downloadExcelFromApi({
-    url,
-    fallbackName,
-    button,
-    busyHtml,
-    errorMessage,
-    emptyMessage
-}) {
-    const originalHtml = button ? button.innerHTML : '';
-
-    try {
-
-        if (button) {
-            button.disabled = true;
-            button.innerHTML = busyHtml;
-        }
-
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        });
-
-        /*
-         * Feature access denied
-         */
-        if (response.status === 403) {
-
-            let data = {};
-
-            try {
-                data = await response.json();
-            } catch (e) {
-                data = {};
-            }
-
-            if (data.redirectUrl) {
-
-                const message =
-                    data.message || 'Access Denied';
-
-                window.location.href =
-                    data.redirectUrl +
-                    '?message=' +
-                    encodeURIComponent(message);
-
-                return null;
-            }
-
-            throw new Error(
-                data.message ||
-                'You do not have access to this feature.'
-            );
-        }
-
-        /*
-         * Other HTTP errors
-         */
-        if (!response.ok) {
-            throw new Error(
-                errorMessage ||
-                'Something went wrong while downloading the file.'
-            );
-        }
-
-        /*
-         * Excel file
-         */
-        const blob = await response.blob();
-
-        if (!blob || blob.size === 0) {
-            throw new Error(
-                emptyMessage ||
-                'No data found.'
-            );
-        }
-
-        /*
-         * Get filename from response header
-         */
-        let fileName =
-            fallbackName || 'download.xlsx';
-
-        const contentDisposition =
-            response.headers.get('Content-Disposition');
-
-        if (contentDisposition) {
-
-            const match =
-                contentDisposition.match(
-                    /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i
-                );
-
-            if (match && match[1]) {
-                fileName =
-                    decodeURIComponent(match[1]);
-            }
-        }
-
-        /*
-         * Download file
-         */
-        const downloadUrl =
-            window.URL.createObjectURL(blob);
-
-        const link =
-            document.createElement('a');
-
-        link.href = downloadUrl;
-        link.download = fileName;
-
-        document.body.appendChild(link);
-
-        link.click();
-
-        link.remove();
-
-        window.URL.revokeObjectURL(downloadUrl);
-
-        return fileName;
-
-    } finally {
-
-        if (button) {
-            button.disabled = false;
-            button.innerHTML = originalHtml;
-        }
-    }
-}
-
 async function exportSalesReport(btn) {
 
     const range = getReportRange();
@@ -7342,6 +7480,9 @@ async function uploadCategoryImage(file) {
     if (page === 'orders') {
         loadOrders();
     }
+    if (page === 'deliveryPincodes') {
+    loadDeliveryPincodes();
+}
 
     if (page === 'products' && productList.length === 0) {
         loadProducts();
@@ -7608,6 +7749,181 @@ function viewOrder(id){
     }
 
     openModal("orderModal");
+}
+
+async function loadDeliveryPincodes() {
+
+    const tbody = document.getElementById('deliveryPincodeTableBody');
+
+    try {
+
+        const response = await fetch('/vendor/u1/v1/delivery-pincodes', {
+            method: 'GET',
+            credentials: 'include'
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            showToast(
+                'error',
+                'Delivery Pincodes',
+                result.message || 'Unable to load delivery pincodes.'
+            );
+            return;
+        }
+
+        const pincodes = result.data || [];
+
+        tbody.innerHTML = '';
+
+        // Empty state
+        if (pincodes.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7">
+                        <div class="pincode-empty-state">
+                            <div class="empty-icon">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                            </div>
+
+                            <h3>No Delivery Pincodes Yet!</h3>
+
+                            <p>
+                                You haven't added any delivery areas yet.
+                                Add your first pincode to start accepting
+                                orders from nearby locations.
+                            </p>
+
+                            <button class="primary-btn"
+                                onclick="openAddPincodeModal()">
+                                <i class="fa-solid fa-plus"></i>
+                                Add Your First Pincode
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        pincodes.forEach(item => {
+            const isActive = item.isActive ?? item.active;
+            const safeCity = (item.city ?? '').replace(/'/g, "\\'");
+            const safeState = (item.state ?? '').replace(/'/g, "\\'");
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${item.pincode}</td>
+                    <td>${item.city ?? '-'}</td>
+                    <td>${item.state ?? '-'}</td>
+                    <td>₹${item.deliveryCharge ?? 0}</td>
+                    <td>${item.estimatedDays ?? '-'}</td>
+                    <td>
+                        <span class="badge ${isActive ? 'badge-active' : 'badge-inactive'}">
+                            ${isActive ? 'Active' : 'Inactive'}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="action-buttons" style="display:flex; gap:8px;">
+                            <button class="btn-icon btn-edit"
+                                title="Edit Pincode"
+                                onclick="openEditPincodeModal('${item.pincode}', '${safeCity}', '${safeState}', ${item.deliveryCharge ?? 0}, ${item.estimatedDays ?? 1}, ${isActive})">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+
+                            <button class="btn-icon ${isActive ? 'btn-disable' : 'btn-enable'}"
+                                title="${isActive ? 'Disable Pincode' : 'Enable Pincode'}"
+                                onclick="togglePincodeStatus('${item.pincode}', ${!isActive})">
+                                <i class="fa-solid ${isActive ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+
+    } catch (error) {
+
+        console.error('Error loading delivery pincodes:', error);
+
+        showToast(
+            'error',
+            'Delivery Pincodes',
+            'Something went wrong while loading pincodes.'
+        );
+    }
+}
+
+async function togglePincodeStatus(pincode, newStatus) {
+    try {
+        const response = await fetch(`/vendor/u1/v1/delivery-pincodes/${pincode}/status`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            credentials: 'include',
+            body: JSON.stringify({
+                pincode: pincode,
+                isActive: newStatus
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            showToast(
+                'error',
+                'Update Failed',
+                result.message || 'Could not update pincode status.'
+            );
+            return;
+        }
+
+        showToast(
+            'success',
+            'Success',
+            `Pincode ${pincode} is now ${newStatus ? 'Active' : 'Inactive'}.`
+        );
+
+        loadDeliveryPincodes();
+
+    } catch (error) {
+        console.error('Error toggling pincode status:', error);
+        showToast(
+            'error',
+            'Error',
+            'Something went wrong while updating status.'
+        );
+    }
+}
+async function togglePincodeStatus(pincode, newStatus) {
+    try {
+        const response = await fetch(`/vendor/u1/v1/delivery-pincodes/${pincode}/status`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            credentials: 'include',
+            body: JSON.stringify({ isActive: newStatus })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            showToast('error', 'Update Failed', result.message || 'Could not update pincode status.');
+            return;
+        }
+
+        showToast('success', 'Success', result.message);
+        loadDeliveryPincodes();
+
+    } catch (error) {
+        console.error('Error toggling pincode status:', error);
+        showToast('error', 'Error', 'Something went wrong while updating status.');
+    }
 }
 
     async function saveOrderStatus() {
@@ -9900,7 +10216,8 @@ const FEATURE_FIELDS = [
     ['wishlistEnabled',      'ftWishlist'],
     ['reviewsEnabled',       'ftReviews'],
     ['chatEnabled',          'ftChat'],
-    ['couponsEnabled',       'ftCoupons']
+    ['couponsEnabled',       'ftCoupons'],
+    ['pincodeCheckEnabled',  'ftPincodeOn']
 ];
 let featuresLoaded = false;   // Save stays disabled until the real values are loaded (never overwrite with defaults)
 
@@ -9918,6 +10235,9 @@ function applyFeatureSettings(d) {
         el.checked = d[key] !== false;      // features are ON unless the server says false
         el.disabled = false;
     });
+    const off = document.getElementById('ftPincodeOff');
+    off.checked = d.pincodeCheckEnabled === false;
+    off.disabled = false;
     featuresLoaded = true;
     checkFeaturePaymentRule();
 }

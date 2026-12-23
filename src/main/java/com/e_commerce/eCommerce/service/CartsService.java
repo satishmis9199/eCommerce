@@ -13,6 +13,8 @@ import com.e_commerce.eCommerce.event.OrderCreatedEvent;
 import com.e_commerce.eCommerce.event.OrderTrackingEvent;
 import com.e_commerce.eCommerce.exception.AddressNotFoundExecption;
 import com.e_commerce.eCommerce.exception.OrderNotFoundException;
+import com.e_commerce.eCommerce.exception.UnauthorizedException;
+import com.e_commerce.eCommerce.exception.vendorNotFoundException;
 import com.e_commerce.eCommerce.repository.*;
 import com.e_commerce.eCommerce.util.Base64Util;
 import com.razorpay.Payment;
@@ -61,6 +63,7 @@ public class CartsService {
     private final EmailService emailService;
     private  final UserRepos userRepos;
     private final AuditLogService auditLogService;
+    private final PincodeSevice pincodeSevice;
     private final VendorDeliveryPincodeRepository vendorDeliveryPincodeRepository;
 
 
@@ -218,7 +221,6 @@ public class CartsService {
     @Transactional
     public AddressResponseDTO saveAdress(CustomUserDetail userDetail,
                                          AddressRequestDTO dto) {
-
         if (userDetail == null) {
             throw new RuntimeException("Please login first.");
         }
@@ -230,16 +232,11 @@ public class CartsService {
         if (tenantId == null || tenantId.isBlank()) {
             throw new RuntimeException("Invalid tenant.");
         }
-
-        Vendor vendor = vendorRepository.findByTenantId(tenantId)
-                .orElseThrow(() -> new RuntimeException("Vendor does not exist."));
         long count = addressRepository.countByUserIdAndTenantIdAndRowState(
                 user.getId(), tenantId, 1);
         if (count >= 10) {
             throw new RuntimeException("Maximum 10 addresses are allowed.");
         }
-
-        // Only one default address
         if (Boolean.TRUE.equals(dto.getIsDefault())) {
 
             List<Address> defaultAddresses =
@@ -274,17 +271,11 @@ public class CartsService {
         address.setPostalCode(dto.getPostalCode().trim());
         address.setCountry(dto.getCountry().trim());
         address.setAddressType(dto.getAddressType());
-        System.out.println(dto.getAddressType());
-
         address.setIsDefault(Boolean.TRUE.equals(dto.getIsDefault()));
-
         address.setRowState(1);
-
         address.setCreatedAt(LocalDateTime.now());
         address.setUpdatedAt(LocalDateTime.now());
-
         Address savedAddress = addressRepository.save(address);
-
         return AddressResponseDTO.builder()
                 .id(savedAddress.getId())
                 .userId(savedAddress.getUserId())
@@ -311,20 +302,17 @@ public class CartsService {
     public List<AddressResponseDTO> getAllAddress(CustomUserDetail userDetail) {
 
         if (userDetail == null) {
-            throw new RuntimeException("Please login first.");
+            throw new UnauthorizedException("Please login first.");
         }
 
         User user = userDetail.getUser();
-
         String tenantId = TenantContext.getTenantId();
 
         if (tenantId == null || tenantId.isBlank()) {
-            throw new RuntimeException("Invalid tenant.");
+            throw new IllegalArgumentException("Invalid tenant.");
         }
 
-        Vendor vendor = vendorRepository.findByTenantId(tenantId)
-                .orElseThrow(() -> new RuntimeException("Vendor does not exist."));
-
+        Vendor v = pincodeSevice.findVendorByTenantid(tenantId);
         List<Address> addresses = addressRepository
                 .findByUserIdAndTenantIdAndRowState(
                         user.getId(),
@@ -332,13 +320,15 @@ public class CartsService {
                         1
                 );
 
-        Set<String> deliverablePincodes = getDeliveryPincodes();
-
+        boolean isPinCodeReq = v.isPincodeDeliverable();
+        Set<String> deliverablePincodes = isPinCodeReq
+                ? pincodeSevice.getAllDeliverablePincode(tenantId)
+                : Collections.emptySet();
         return addresses.stream()
                 .map(address -> {
 
-                    boolean isDeliverable =
-                            deliverablePincodes.contains(address.getPostalCode());
+                    boolean isDeliverable = !isPinCodeReq
+                            || deliverablePincodes.contains(address.getPostalCode());
 
                     return AddressResponseDTO.builder()
                             .id(address.getId())
@@ -380,11 +370,19 @@ public class CartsService {
         if (tenantId == null || tenantId.isBlank()) {
             throw new RuntimeException("Invalid Tenant");
         }
-        Vendor vendor = vendorRepository.findByTenantId(tenantId)
-                .orElseThrow(() -> new RuntimeException("Vendor not found"));
+        Vendor vendor = pincodeSevice.findVendorByTenantid(tenantId);
         Address address=findUserAddress(dto.getAddressId(),
                 user.getId(),
                 tenantId);
+
+        boolean isSpecPin = vendor.isPincodeDeliverable();
+        if (isSpecPin) {
+            Set<String> pincodes = pincodeSevice.getAllDeliverablePincode(tenantId);
+            if (address.getPostalCode() == null || !pincodes.contains(address.getPostalCode().trim())) {
+                throw new RuntimeException("Delivery is not available for this pincode.");
+            }
+        }
+
         Cart cart = cartRepository
                 .findByTenantIdAndVendorIdAndUserIdAndRowState(
                         tenantId,
@@ -1048,12 +1046,9 @@ public class CartsService {
     }
 
     public PincodeCheckResponse checkAvailability(String pincode, String tenantId) {
-        if (pincode == null || pincode.isBlank()) {
-            throw new RuntimeException("Invalid Pincode");
-        }
-        final String pin = pincode.trim();
-        boolean checkEnabled = true;
 
+        boolean checkEnabled = pincodeSevice.isVenodorSpecificDelivery(tenantId);
+        final String pin = pincode.trim();
         if (!checkEnabled) {
             return new PincodeCheckResponse(pin, true, null, null, null, "Delivery available");
         }

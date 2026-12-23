@@ -85,10 +85,11 @@ public class Vendor {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ShopStatus shopStatus = ShopStatus.OPEN;
+    @Column(name = "is_pincode_deliverable", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean isPincodeDeliverable = false;
 
     @Column(name = "is_gst_on_invoice", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private boolean isGstOnInvoice = false;
-
     @Column(name = "bank_details_on_invoice", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private boolean bankDetailsOnInvoice = false;
 
