@@ -1049,25 +1049,19 @@ public class CartsService {
 
         boolean checkEnabled = pincodeSevice.isVenodorSpecificDelivery(tenantId);
         final String pin = pincode.trim();
+
         if (!checkEnabled) {
             return new PincodeCheckResponse(pin, true, null, null, null, "Delivery available");
         }
-        if(pin.equalsIgnoreCase("847203")){
-            return new PincodeCheckResponse("847203",true,"Darbhanga","Bihar"
-            ,1,"Deliverable");
-        }
-        return new PincodeCheckResponse(
-                        pin, false, null, null, null,
-                       "Sorry, we don't deliver to this pincode yet.");
 
-//        return vendorDeliveryPincodeRepository
-//                .findByTenantIdAndPincodeAndIsActiveTrue(tenantId, pin)
-//                .map(p -> new PincodeCheckResponse(
-//                        pin, true, p.getCity(), p.getState(),
-//                        p.getEstimatedDays(), "Delivery available"))
-//                .orElseGet(() -> new PincodeCheckResponse(
-//                        pin, false, null, null, null,
-//                        "Sorry, we don't deliver to this pincode yet."));
+        return vendorDeliveryPincodeRepository
+                .findByTenantIdAndPincodeAndIsActiveTrue(tenantId, pin)
+                .map(p -> new PincodeCheckResponse(
+                        pin, true, p.getCity(), p.getState(),
+                        p.getEstimatedDays(), "Delivery available"))
+                .orElseGet(() -> new PincodeCheckResponse(
+                        pin, false, null, null, null,
+                        "Sorry, we don't deliver to this pincode yet."));
     }
         private Set<String> getDeliveryPincodes() {
             Set<String> supportedPincode=new HashSet<>();

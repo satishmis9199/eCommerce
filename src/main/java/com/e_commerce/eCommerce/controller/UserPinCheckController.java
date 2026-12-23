@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/user/u1/v1")
 @AllArgsConstructor
-
 public class UserPinCheckController {
     private final CartsService cartsService;
     @GetMapping("/address/check-pincode")
