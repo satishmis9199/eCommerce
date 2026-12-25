@@ -38,26 +38,17 @@ public class VendorBusiness {
 
     @Column(nullable = false)
     private String businessCategory;
-
     @Column(unique = true)
     private String gstNumber;
-
     @Column(unique = true)
     private String panNumber;
-
     @Column(length = 3000)
     private String businessDescription;
-
     private String website;
-
     private String cinNumber;
-
     private String msmeNumber;
-
     private String fssaiNumber;
-
     private Integer establishedYear;
-
     private Integer employeeCount;
 
     @Column(nullable = false, updatable = false)

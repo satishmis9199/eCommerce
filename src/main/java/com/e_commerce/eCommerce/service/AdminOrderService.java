@@ -38,7 +38,6 @@ public class AdminOrderService {
 
     @Transactional
     public String updateStatus(CustomUserDetail userDetail, OrderUpdatRequestDTO orderUpdatRequestDTO, HttpServletRequest request) {
-        log.info("Updating order status. Order Number : {}", orderUpdatRequestDTO.getOrderId());
         String tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new VendorRequestException(HttpStatus.NOT_FOUND,"Invalid Tenant Id.");

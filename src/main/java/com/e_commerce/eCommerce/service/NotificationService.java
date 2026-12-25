@@ -98,8 +98,7 @@ public class NotificationService {
     ) {
 
         try {
-            log.error("Generic notification event Started");
-
+            log.info("Generic notification event Started");
             OrderNotificationDTO notification =
                     OrderNotificationDTO.builder()
                             .orderId(null)

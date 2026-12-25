@@ -30,7 +30,6 @@ public class VendorDashboardFilter extends OncePerRequestFilter {
     private VendorRepository vendorRepository;
 
     private static final String DASHBOARD_URI = "/vendor/s1/v1/dashboard";
-//    private static final String ONBOARD_URI = "/vendor/s1/v1/dashboard";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -66,7 +65,6 @@ public class VendorDashboardFilter extends OncePerRequestFilter {
             response.sendRedirect("/api/vendor/v1/login");
             return;
         }
-
         if (user.getVendorId() == null) {
 
             response.sendRedirect("/api/vendor/v1/login");

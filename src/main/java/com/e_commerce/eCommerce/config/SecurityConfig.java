@@ -103,6 +103,7 @@ public class SecurityConfig {
                                 "/api/**",
                                 "/order-status.html",
                                 "/kirana-shop.html",
+                                "/error.html",
 
                                 "/css/**",
                                 "/home.html",

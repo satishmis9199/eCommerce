@@ -11,6 +11,7 @@ public final class GlobalConstants {
     public static final String orderPlacedTemaplate="order-confirmstion";
     public static final String orderUpdateTemaplate="order-status-update";
     public static final String ORDER_STATUS_EMAIL_SUBJECT = "Order Status Update";
+    public static final String  CloseShopUrI="/api/shop-closed";
 
     public static final Integer BatchSize=30;
     public static final String orderPlacedSubject="Your Order Has Been Successfully Placed – Order Confirmation";

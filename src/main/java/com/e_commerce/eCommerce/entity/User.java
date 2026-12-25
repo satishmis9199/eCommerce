@@ -106,8 +106,8 @@ public class User {
     @Column(nullable = false)
     private Boolean emailVerified = true;
 
-    @Column(nullable = false)
-    private boolean isEmailNotified = false;
+    @Column(name = "is_email_notified", nullable = false, columnDefinition = "BIT(1) DEFAULT b'1'")
+    private boolean isEmailNotified = true;
 
     @Column(nullable = false)
     private boolean isSMSNotified = false;

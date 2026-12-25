@@ -10,8 +10,10 @@ import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.enums.ShopStatus;
 import com.e_commerce.eCommerce.exception.InvalidStateException;
 import com.e_commerce.eCommerce.repository.*;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
@@ -20,6 +22,9 @@ import org.springframework.cache.annotation.Caching;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -29,7 +34,7 @@ import java.util.Optional;
 
 @Service
 @AllArgsConstructor
-
+@Slf4j
 public class VendorService {
     private static final Logger logger = LoggerFactory.getLogger(VendorService.class);
 
@@ -1027,6 +1032,46 @@ public class VendorService {
                 );
 
         return vendor.getShopStatus() == ShopStatus.OPEN;
+    }
+    public String getBussinessCategory(String tenantId){
+        if(tenantId==null){
+            throw new IllegalArgumentException("Tenant Id is Blank");
+        }
+        String category=vendorBussinessAddress.findBussinesscategory(tenantId);
+        logger.info("Business Category {} for tenantId {}",category,tenantId);
+        return category;
+    }
+
+
+
+    public String getAllowedPageForCategory(String category) {
+        if (category == null) {
+            return "/home.html";
+        }
+        switch (category.trim().toLowerCase()) {
+            case "general store":
+                return "/kirana-shop.html";
+            case "cafe and restaurant":
+                return "/home.html";
+            case "construction":
+                return "/home1.html";
+            default:
+                return "/home.html";
+        }
+    }
+    public void redirectToError(HttpServletResponse response, String category, String blockedUri, String allowedPage) throws IOException {
+        log.info("Starting redirectToError for category '{}', blockedUri '{}', allowedPage '{}'", category, blockedUri, allowedPage);
+
+        String encodedCategory = URLEncoder.encode(category, StandardCharsets.UTF_8);
+        String encodedBlocked = URLEncoder.encode(blockedUri, StandardCharsets.UTF_8);
+        String encodedRedirect = URLEncoder.encode(allowedPage, StandardCharsets.UTF_8);
+
+        String redirectTarget = "/error.html?category=" + encodedCategory
+                + "&blocked=" + encodedBlocked
+                + "&redirect=" + encodedRedirect;
+
+        log.info("Sending redirect to target URL '{}'", redirectTarget);
+        response.sendRedirect(redirectTarget);
     }
 
 }

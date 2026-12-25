@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Access Denied | Wrong store page</title>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #e9edf7; --card: #fff; --ink: #18234a; --muted: #555f80;
+      --line: #d9deee; --red: #c9362c; --yellow: #ffc233; --blue: #2441b5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0f1530; --card: #1a2246; --ink: #f1f3ff; --muted: #b3bbdc;
+        --line: #333d6b; --red: #ff8278; --blue: #4763dc;
+      }
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: Mukta, 'Segoe UI', sans-serif;
+      background: var(--bg); color: var(--ink);
+      min-height: 100vh; display: grid; place-items: center; padding: 20px;
+    }
+    main {
+      width: 100%; max-width: 440px; background: var(--card);
+      border-radius: 20px; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(20, 30, 80, .18);
+    }
+    /* Closed shop shutter */
+    .shutter {
+      height: 150px; display: grid; place-items: center;
+      background: repeating-linear-gradient(#aab2c8 0 3px, #8d96b0 3px 14px, #737c98 14px 16px);
+      border-bottom: 10px solid #525a75;
+    }
+    .sign {
+      font: 800 26px/1 'Baloo 2', sans-serif;
+      background: #c9362c; color: #fff; padding: 12px 24px 10px;
+      border: 4px solid #ffc233; border-radius: 10px;
+      transform: rotate(-3deg); box-shadow: 0 6px 14px rgba(0, 0, 0, .3);
+    }
+    .content { padding: 26px 26px 24px; }
+    h1 { font: 800 30px/1.2 'Baloo 2', sans-serif; margin-bottom: 8px; }
+    .message { color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+    dl { border-block: 1px dashed var(--line); padding: 6px 0; margin-bottom: 22px; }
+    dl div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
+    dt { color: var(--muted); }
+    dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    #blockedPage { color: var(--red); }
+    .btn {
+      display: block; text-align: center; text-decoration: none;
+      background: var(--blue); color: #fff; padding: 13px; border-radius: 12px;
+      font-weight: 600; font-size: 17px;
+    }
+    .btn:hover { filter: brightness(1.12); }
+    .btn:focus-visible, button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+    .track { height: 5px; background: var(--line); border-radius: 5px; margin: 18px 0 8px; overflow: hidden; }
+    #bar { height: 100%; background: var(--yellow); transform-origin: left; transition: transform 1s linear; }
+    .countdown { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); }
+    button { font: 600 14px Mukta, sans-serif; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 14px; cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }
+  </style>
+</head>
+<body>
+
+<main>
+  <div class="shutter" aria-hidden="true"><span class="sign">No entry</span></div>
+  <div class="content">
+    <h1>This page isn’t for you</h1>
+    <p class="message" id="errorMessage">Your category doesn’t have access to this page.</p>
+
+    <dl>
+      <div><dt>Your category</dt><dd id="categoryText">General Store</dd></div>
+      <div><dt>Blocked page</dt><dd id="blockedPage">/home.html</dd></div>
+    </dl>
+
+    <a class="btn" id="redirectBtn" href="/kirana-shop.html">Open Kirana Shop</a>
+
+    <div class="track" aria-hidden="true"><div id="bar"></div></div>
+    <div class="countdown">
+      <span id="countdownText">Opening automatically in 5 seconds</span>
+      <button type="button" id="pauseBtn">Pause</button>
+    </div>
+  </div>
+</main>
+
+<script>
+  // Example: access-denied.html?category=General%20Store&blocked=/home.html&redirect=/kirana-shop.html
+  const params = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+
+  const category = params.get("category") || "General Store";
+  const isGeneral = category.toLowerCase().includes("general");
+  const pageName = isGeneral ? "Kirana Shop" : "Home page";
+  const fallback = isGeneral ? "/kirana-shop.html" : "/home.html";
+
+  // Redirect only within this site (blocks external and "javascript:" links)
+  function safeUrl(value) {
+    if (!value) return fallback;
+    try {
+      const url = new URL(value, location.href);
+      const sameSite = url.protocol === location.protocol && url.host === location.host;
+      return sameSite ? url.href : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  const redirectUrl = safeUrl(params.get("redirect"));
+
+  $("categoryText").textContent = category;
+  $("blockedPage").textContent = params.get("blocked") || (isGeneral ? "/home.html" : "/kirana-shop.html");
+  $("redirectBtn").href = redirectUrl;
+  $("redirectBtn").textContent = "Open " + pageName;
+  $("errorMessage").textContent = isGeneral
+    ? "Your category is General Store, so you can’t access the Home page. Please open your Kirana Shop page."
+    : "Your category can’t access the Kirana Shop page. Please open your Home page.";
+
+  const TOTAL = 5;
+  let seconds = TOTAL;
+  let timer = null;
+
+  function render() {
+    $("countdownText").textContent = timer
+      ? "Opening " + pageName + " in " + seconds + (seconds === 1 ? " second" : " seconds")
+      : "Auto-redirect paused";
+    $("pauseBtn").textContent = timer ? "Pause" : "Resume";
+    $("bar").style.transform = "scaleX(" + seconds / TOTAL + ")";
+  }
+
+  function start() {
+    timer = setInterval(() => {
+      seconds--;
+      render();
+      if (seconds <= 0) {
+        clearInterval(timer);
+        location.replace(redirectUrl); // Avoids a Back button loop
+      }
+    }, 1000);
+    render();
+  }
+
+  $("pauseBtn").addEventListener("click", () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+      render();
+    } else {
+      start();
+    }
+  });
+
+  start();
+</script>
+
+</body>
+</html>

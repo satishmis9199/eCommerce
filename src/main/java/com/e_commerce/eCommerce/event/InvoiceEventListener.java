@@ -23,9 +23,6 @@ public class InvoiceEventListener {
     )
     public void handleOrderDelivered(
             OrderDeliveredEvent event) {
-
-
-
         pdfInvoiceService.generateInvoicePdfs(
                 event.getOrderNumber(),
                 event.getUser(),

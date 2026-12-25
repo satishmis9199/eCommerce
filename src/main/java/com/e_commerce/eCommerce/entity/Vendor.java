@@ -104,23 +104,16 @@ public class Vendor {
     private boolean deleted;
     @Column(nullable = false)
     private boolean maintenanceMode = false;
-
     @Column(length = 10)
     private String currency = "INR";
-
     @Column(length = 100)
     private String timezone = "Asia/Kolkata";
-
     @Column(length = 10)
     private String language = "en";
-
     private Long createdBy;
-
     private Long updatedBy;
-
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
-
     private LocalDateTime updatedAt;
 
 
