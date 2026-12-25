@@ -316,7 +316,10 @@ public class UserAuthService {
 
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
-        user.setPhone(request.getMobileNumber());
+        if(request.getMobileNumber()!=null && !request.getMobileNumber().isBlank()){
+            user.setMobileNumber(request.getMobileNumber());
+        }
+
         user.setUpdatedAt(LocalDateTime.now());
         user.setUpdatedBy(String.valueOf(userDetail.getId()));
         user.setDualAuthentication(request.isDualAuthentication());
@@ -410,7 +413,7 @@ public class UserAuthService {
                         user.getFirstName(),
                         user.getLastName(),
                         user.getEmail(),
-                        user.getPhone(),
+                        user.getMobileNumber(),
                         user.getDualAuthentication()
                 )
         );

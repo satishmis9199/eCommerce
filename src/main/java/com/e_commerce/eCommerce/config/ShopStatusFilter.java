@@ -12,10 +12,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 
 @Slf4j
 @Component
 public class ShopStatusFilter extends OncePerRequestFilter {
+
+    private static final List<String> RESTRICTED_PAGES = List.of(
+            "/home.html",
+            "/home1.html",
+            "/kirana-shop.html"
+    );
+
     @Autowired
     private VendorService vendorService;
 
@@ -27,47 +35,49 @@ public class ShopStatusFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String uri = request.getRequestURI();
+
+        boolean isRestrictedPage = RESTRICTED_PAGES.stream().anyMatch(uri::startsWith);
+        boolean isCloseShopUri = uri.equals(GlobalConstants.CloseShopUrI);
+        boolean shouldCheckShopStatus = isRestrictedPage
+                || uri.startsWith("/u1/v1/checkout")
+                || uri.startsWith("/u1/v1/orders");
+
+        if (!isCloseShopUri && !shouldCheckShopStatus) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String tenantId = TenantContext.getTenantId();
-        String category = vendorService.getBussinessCategory(tenantId).toLowerCase();
+        if (tenantId == null || tenantId.isBlank()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        String rawCategory = vendorService.getBussinessCategory(tenantId);
+        String category = (rawCategory != null && !rawCategory.isBlank()) ? rawCategory.trim() : "Unknown";
         String allowedPage = vendorService.getAllowedPageForCategory(category);
 
-        if (uri.equals(GlobalConstants.CloseShopUrI)) {
+        if (isCloseShopUri) {
             if (vendorService.isShopOpen(tenantId)) {
-                response.sendRedirect(allowedPage);
+                response.sendRedirect(allowedPage != null ? allowedPage : "/home.html");
                 return;
             }
-
             filterChain.doFilter(request, response);
             return;
         }
-
-        boolean shouldCheckShopStatus =
-                uri.startsWith("/u1/v1/checkout")
-                        || uri.startsWith("/u1/v1/orders")
-                        || uri.startsWith("/home1.html")
-                        || uri.startsWith("/home.html")
-                        || uri.startsWith("/kirana-shop.html");
-
-        if (!shouldCheckShopStatus) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-        if (category == null) {
-            category = "Unknown";
-        }
-        boolean isRestrictedPage = uri.startsWith("/home1.html")
-                || uri.startsWith("/home.html")
-                || uri.startsWith("/kirana-shop.html");
 
         if (isRestrictedPage && allowedPage != null && !uri.startsWith(allowedPage)) {
-            log.info("Access denied for tenantId '{}': category '{}' cannot access uri '{}', redirecting to '{}'", tenantId, category, uri, allowedPage);
+            log.info("Access denied for tenantId '{}': category '{}' cannot access uri '{}', redirecting to '{}'",
+                    tenantId, category, uri, allowedPage);
             vendorService.redirectToError(response, category, uri, allowedPage);
             return;
         }
+
         if (!vendorService.isShopOpen(tenantId)) {
-            response.sendRedirect("/api/shop-closed");
+            response.sendRedirect(GlobalConstants.CloseShopUrI);
             return;
         }
+
         filterChain.doFilter(request, response);
     }
 }

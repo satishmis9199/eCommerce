@@ -62,15 +62,6 @@ public class Invoice {
             nullable = false
     )
     private Long vendorId;
-
-    /*
-     * Cloudflare R2 object key.
-     *
-     * Example:
-     * invoices/TENANT001/2026/INV-2026-000001.pdf
-     *
-     * Initially null while invoice is GENERATING.
-     */
     @Column(
             name = "pdf_key",
             length = 500

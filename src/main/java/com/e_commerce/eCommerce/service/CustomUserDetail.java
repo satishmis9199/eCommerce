@@ -6,6 +6,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -57,10 +58,19 @@ public class CustomUserDetail implements UserDetails {
     public boolean isAccountNonExpired() {
         return true;
     }
-
     @Override
     public boolean isAccountNonLocked() {
-        return !user.getAccountLocked();
+        if (user == null) {
+            return true;
+        }
+        if (Boolean.TRUE.equals(user.getAccountLocked())) {
+            if (user.getAccountLockedUntil() != null
+                    && user.getAccountLockedUntil().isBefore(LocalDateTime.now())) {
+                return true;
+            }
+            return false;
+        }
+        return true;
     }
 
     @Override

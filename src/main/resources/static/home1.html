@@ -6169,54 +6169,69 @@ else if (pageId === "change-password") {
        This is the ONLY place that calls POST /checkout now. The request
        body always includes paymentMethod ("COD" | "ONLINE") alongside the
        cart items, matching the two payloads from the spec. */
-    async function handlePlaceOrder(){
-      if (!AppState.cart.length){ toast("Your cart is empty.", "error"); return; }
-      if (!AppState.selectedAddressId){
-        toast("Please add a delivery address to continue.", "error");
-        return;
-      }
-      if (!AppState.paymentMethod){
-        toast("No payment method is available right now. Please contact the seller.", "error");
-        return;
-      }
+    async function handlePlaceOrder() {
+  if (!AppState.cart.length) {
+    toast("Your cart is empty.", "error");
+    return;
+  }
+  if (!AppState.selectedAddressId) {
+    toast("Please add a delivery address to continue.", "error");
+    return;
+  }
+  if (!AppState.paymentMethod) {
+    toast("No payment method is available right now. Please contact the seller.", "error");
+    return;
+  }
 
-      const payload = {
-        paymentMethod: AppState.paymentMethod, // "COD" | "ONLINE"
-        items: AppState.cart.map(i => ({ itemId: i.itemId, productId: i.productId, qty: i.qty })),
-        addressId: AppState.selectedAddressId,
-      };
+  const payload = {
+    paymentMethod: AppState.paymentMethod, // "COD" | "ONLINE"
+    items: AppState.cart.map(i => ({ itemId: i.itemId, productId: i.productId, qty: i.qty })),
+    addressId: AppState.selectedAddressId,
+  };
 
-      const btn = document.getElementById("placeOrderBtn");
-      if (btn){ btn.disabled = true; btn.textContent = AppState.paymentMethod==="ONLINE" ? "Redirecting to payment…" : "Placing order…"; }
+  const btn = document.getElementById("placeOrderBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = AppState.paymentMethod === "ONLINE" ? "Redirecting to payment…" : "Placing order…";
+  }
 
-      try{
-        const response = await apiRequest(order_checkout, { method:"POST", body: JSON.stringify(payload) });
+  try {
+    const response = await apiRequest(order_checkout, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
 
-        if (!response || !response.success){
-          toast((response && response.message) || "Unable to place order", "error");
-          return;
-        }
-
-        const orderId = response.orderNumber || (response.data && response.data.orderNumber);
-
-        if (AppState.paymentMethod === "ONLINE" && (response.razorpay || (response.data && response.data.razorpay))){
-          openRazorpayCheckout(response.razorpay || response.data.razorpay, orderId);
-          return;
-        }
-
-        // Cash on Delivery — or an ONLINE response with no gateway
-        // details yet — is treated as placed immediately.
-        AppState.lastOrder = { orderId, message: response.message };
-        toast(response.message || "Order placed successfully", "success");
-        showOrderSuccessView();
-
-      }catch(e){
-        console.error(e);
-        toast(e.message || "Unable to place order. Please try again.", "error");
-      }finally{
-        if (btn && document.body.contains(btn)){ btn.disabled = false; renderCheckoutSummary(); }
-      }
+    if (!response || !response.success) {
+      toast((response && response.message) || "Unable to place order", "error");
+      return;
     }
+
+    const orderData = response.data || response;
+    const orderId = orderData.orderNumber || orderData.orderId;
+
+    if (AppState.paymentMethod === "ONLINE" && orderData.razorpay) {
+      openRazorpayCheckout(orderData.razorpay, orderId);
+      return;
+    }
+
+    AppState.lastOrder = {
+      ...orderData,
+      message: response.message
+    };
+
+    toast(response.message || "Order placed successfully", "success");
+    showOrderSuccessView();
+
+  } catch (e) {
+    console.error(e);
+    toast(e.message || "Unable to place order. Please try again.", "error");
+  } finally {
+    if (btn && document.body.contains(btn)) {
+      btn.disabled = false;
+      renderCheckoutSummary();
+    }
+  }
+}
 
     /* ---- Razorpay (Pay Online) ----
        Lazy-loads the Razorpay checkout script only when it's actually

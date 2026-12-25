@@ -22,13 +22,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
@@ -57,8 +57,6 @@ public class VendorAuthController {
         String tenanTid = TenantContext.getTenantId();
 
         try {
-
-
             User user11 = userRepository.findByTenantIdAndEmail(tenanTid, dto.getEmail());
             if (user11 == null) {
                 return ResponseEntity.status(401).body(Map.of("success", false, "message", "User Not found"));
@@ -66,7 +64,7 @@ public class VendorAuthController {
             if (user11.getRole() != Roles.ADMIN) {
                 return ResponseEntity.status(401).body(Map.of("success", false, "message", "You Do not have Sufficient Access"));
             }
-
+            isUserLocked(user11);
             Authentication auth =
                     authenticationManager.authenticate(
                             new UsernamePasswordAuthenticationToken(
@@ -85,18 +83,10 @@ public class VendorAuthController {
             }
 
             User user2 = user1.get();
-            String otp= vendorOtpService.generateOtp();
-            vendorOtpService.saveOtp(tenanTid,user2.getId(),otp);
-            boolean isOtpEx=vendorOtpService.otpExists(tenanTid,user2.getId());
-            boolean isverify=vendorOtpService.verifyOtp(tenanTid,user2.getId(),otp);
             if (!user2.getTenantId().equals(tenanTid)) {
                 return ResponseEntity.status(401).body(Map.of("success", false, "message", "User Not found"));
             }
-            String token =
-
-                    jwtUtil.generateToken(
-
-                            user.getId(),
+            String token =jwtUtil.generateToken(user.getId(),
 
                             user.getUsername(),
 
@@ -119,13 +109,13 @@ public class VendorAuthController {
             String redirectUrl = request.getParameter("continue");
 
             if (redirectUrl == null || redirectUrl.isBlank()) {
-
                 redirectUrl = "";
             }
             user2.setLastLoginIp(loginIp);
             user2.setLastLoginDevice(loginDevice);
             user2.setLastLoginTime(LocalDateTime.now());
             user2.setFailedLoginAttempt(0);
+            user2.setAccountLockedUntil(LocalDateTime.now().plusMinutes(1));
             userRepository.save(user2);
             Optional<Vendor> vendor = vendorRepository.findById(user2.getVendorId());
             if (!vendor.isPresent()) {
@@ -172,27 +162,84 @@ public class VendorAuthController {
 
             );
 
-        } catch (Exception e) {
-            e.printStackTrace();
-
-            User user = userRepository.findByEmailAndTenantId(dto.getEmail(),tenanTid);
-
+        } catch (BadCredentialsException e) {
+            User user = userRepository.findByEmailAndTenantId(dto.getEmail(), tenanTid);
             if (user != null) {
-
-
+                int maxAttempts = 3;
                 int failedAttempt = user.getFailedLoginAttempt() == null ? 0 : user.getFailedLoginAttempt();
-                if (failedAttempt >= 2) {
-                    user.setAccountLocked(true);
-                    user.setAccountLockedUntil(LocalDateTime.now());
-                }
+                failedAttempt++;
+                user.setFailedLoginAttempt(failedAttempt);
 
-                user.setFailedLoginAttempt(failedAttempt + 1);
+                if (failedAttempt >= maxAttempts) {
+                    user.setAccountLocked(true);
+                    user.setAccountLockedUntil(LocalDateTime.now().plusMinutes(15));
+                    userRepository.save(user);
+
+                    return ResponseEntity.status(HttpStatus.LOCKED).body(Map.of(
+                            "success", false,
+                            "message", "Too many failed attempts. Account locked for 15 minutes."
+                    ));
+                }
 
                 userRepository.save(user);
 
-
+                int attemptsLeft = maxAttempts - failedAttempt;
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "success", false,
+                        "message", "Invalid email or password. " + attemptsLeft
+                                + (attemptsLeft == 1 ? " attempt" : " attempts") + " left."
+                ));
             }
-            return ResponseEntity.status(401).body(Map.of("success", false, "message", e.getMessage()));
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "success", false,
+                    "message", "Invalid email or password."
+            ));
+        } catch (LockedException e) {
+            return ResponseEntity.status(HttpStatus.LOCKED).body(Map.of(
+                    "success", false,
+                    "message", e.getMessage()
+            ));
+
+        } catch (DisabledException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "success", false,
+                    "message", "Your account is inactive. Please contact support."
+            ));
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                    "success", false,
+                    "message", "Something went wrong. Please try again."
+            ));
+        }
+    }
+
+    private void isUserLocked(User user11) {
+        if (Boolean.TRUE.equals(user11.getAccountLocked())) {
+            if (user11.getAccountLockedUntil() != null) {
+                LocalDateTime now = LocalDateTime.now();
+
+                if (user11.getAccountLockedUntil().isAfter(now)) {
+                    long secondsLeft = Duration.between(now, user11.getAccountLockedUntil()).getSeconds();
+                    long minutesLeft = (secondsLeft + 59) / 60;
+
+                    throw new LockedException(
+                            "Your account is temporarily locked. Please try again after "
+                                    + minutesLeft + (minutesLeft == 1 ? " minute." : " minutes.")
+                    );
+                } else {
+                    user11.setAccountLocked(false);
+                    user11.setAccountLockedUntil(null);
+                    user11.setFailedLoginAttempt(0);
+                    userRepository.save(user11);
+                }
+            } else {
+                throw new LockedException(
+                        "Your account is locked. Please contact support or admin."
+                );
+            }
         }
     }
 
