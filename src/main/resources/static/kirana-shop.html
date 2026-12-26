@@ -1420,6 +1420,29 @@
           .pcard,.cat-tile,.ks-trust div{box-shadow:3px 3px 0 #1A1A1A;} .hero{box-shadow:5px 5px 0 #1A1A1A;border-radius:20px;}
           .ticker-track{font-size:12px;}
         }
+
+/* ===== Responsive fixes: laptop + mobile ===== */
+@media (min-width:981px){
+  .header-row{flex-wrap:wrap;height:auto;row-gap:8px;padding-top:10px;padding-bottom:8px;}
+  .header-row .search-wrap{flex:1;min-width:0;}
+  .header-row .header-icons{margin-left:auto;}
+  .header-row .nav-categories{order:10;flex:0 0 100%;min-width:0;overflow-x:auto;gap:28px;padding:4px 0;}
+  .hero .hero-content{margin-left:44px;}
+}
+@media (max-width:640px){
+  .header-row{column-gap:6px;row-gap:8px;}
+  .header-row .hamburger-btn{order:1;width:34px;flex-shrink:0;}
+  .header-row .brand{order:2;flex:1;min-width:0;gap:6px;}
+  .header-row #brandName{font-size:14px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;}
+  .header-row .header-icons{order:3;margin-left:0;gap:4px;}
+  .header-row .header-icons .icon-btn{width:34px;height:34px;}
+  .header-row .header-icons .btn{padding:7px 10px;}
+  .header-row .search-wrap{order:5;flex:0 0 100%;}
+  .kirana-strip .ks-trust>div{padding:8px 10px;}
+  .kirana-strip .ks-kits h3 small{display:block;}
+  .kirana-strip .ks-kit-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:0 4px 6px 0;}
+  .kirana-strip .ks-kit{flex:0 0 72%;scroll-snap-align:start;}
+}
     </style>
 </head>
 <body>
@@ -5987,8 +6010,7 @@ else if (pageId === "change-password") {
                 🔒 <strong>Invoice is Password Protected</strong>
                 <br>
                 <span>
-                    Password: First 4 letters of your first name
-                    + last 4 digits of your phone number
+                    Invoice PDF Password: Your Order Number
                 </span>
             </div>
 
