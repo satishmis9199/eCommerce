@@ -344,7 +344,9 @@ public class PdfInvoiceService {
         }
 
         if (existingInvoice.isEmpty()) {
-            throw new RuntimeException("Invoice is not generated yet. Please try again after some time.");
+            log.error("existingInvoice.isEmpty()");
+            generateInvoicePdfs(orderIds, user, tenantId);
+            return ("Invoice is not generated yet. Please try again after some time.");
         }
 
         Invoice invoice = existingInvoice.get();
