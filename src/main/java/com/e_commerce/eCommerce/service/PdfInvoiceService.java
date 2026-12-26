@@ -81,7 +81,7 @@ public class PdfInvoiceService {
         User user2 = user1.get();
         Long orderId = order.getId();
         if (order.getOrderStatus() != OrderStatus.DELIVERED) {
-            throw new RuntimeException(" Invoice Can Be only Generated after a Orders Delivery");
+            throw new RuntimeException(" Invoice Can Be only Generated after a Order Delivery");
         }
         Optional<Invoice> existingInvoice = invoiceRepository.findByOrderId(orderId);
         VendorAddress vendorAddress = vendorAddresss.findByVendorId(vendor.getId());
