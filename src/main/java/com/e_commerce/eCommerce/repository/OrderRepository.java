@@ -110,10 +110,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             @Param("tenantId") String tenantId
     );
     @Query("""
-            SELECT o.orderNumber as OrderNumber,o.userId as UserId,o.tenantId as TenantId
+            SELECT o.orderNumber as OrderNumber,o.userId as UserId,o.tenantId as TenantId,o.orderStatus as status
             FROM Order o where o.id =:orderId and o.tenantId =:tenantid
             """)
 
     Map<String, Object> findOrderDetails(@Param("orderId") String orderId, @Param("tenantid") String tenantid);
+
 }
 

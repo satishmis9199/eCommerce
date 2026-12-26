@@ -19,7 +19,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.Map;
 
 @Service
@@ -123,5 +122,69 @@ public class AdminOrderService {
         }
 
         return urlObj.toString();
+    }
+    @Transactional
+    public String generatePdfInvoice(String orderId, String tenantId) {
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException("OrderId Cannot be null");
+        }
+        Map<String,Object> orderDetails=orderRepository.findOrderDetails(orderId,tenantId);
+        if (orderDetails == null || orderDetails.isEmpty()) {
+            throw new OrderNotFoundException("Order Not found");
+        }
+        Object orderNumber=orderDetails.get("OrderNumber");
+        Object userId=orderDetails.get("UserId");
+        Object TenantId=orderDetails.get("TenantId");
+        Object orderStatus=orderDetails.get("status");
+        if (orderNumber == null || orderNumber.toString().isBlank()) {
+            throw new RuntimeException("order Number Null");
+        }
+        if (userId == null || userId.toString().isBlank()) {
+            throw new RuntimeException("User Id  Null");
+        }
+        if (TenantId == null || TenantId.toString().isBlank()) {
+            throw new RuntimeException("Tenant Id Null");
+        }
+        if (orderStatus == null || orderStatus.toString().isBlank()) {
+            throw new RuntimeException("Status Is Null");
+        }
+        if(!orderStatus.toString().equalsIgnoreCase(String.valueOf(OrderStatus.DELIVERED))){
+            throw new RuntimeException("Invoice cannot be Generated before Order Delivery");
+        }
+        Map<String, Object> invoiceDetails = invoiceRepository.findOrderInvoice(orderId, tenantId);
+        User user=userRepos.findByTenantIdAndId(tenantId,Long.valueOf(userId.toString()));
+        if (invoiceDetails == null ||
+                invoiceDetails.isEmpty()) {
+
+            eventPublisher.publishEvent(
+                    new OrderDeliveredEvent(
+                            orderNumber.toString(),
+                            user,
+                            tenantId
+                    )
+            );
+            return "Invoice Generating has Been Started";
+        }
+        Object invoiceStatus=invoiceDetails.get("Status");
+        if(invoiceStatus.toString().equalsIgnoreCase(String.valueOf(InvoiceStatus.GENERATING))){
+            throw new RuntimeException(
+                    "Invoice is Generating..Please wait"
+            );
+
+        }else if(invoiceStatus.toString().equalsIgnoreCase(String.valueOf(InvoiceStatus.GENERATED))){
+            throw new RuntimeException(
+                    "Invoice is already generated"
+            );
+
+        }
+        eventPublisher.publishEvent(
+                new OrderDeliveredEvent(
+                        orderNumber.toString(),
+                        user,
+                        tenantId
+                )
+        );
+        return "Invoice Generating has Been Started";
+
     }
 }

@@ -7,7 +7,6 @@ import com.e_commerce.eCommerce.dto.OrderUpdatRequestDTO;
 import com.e_commerce.eCommerce.service.AdminOrderService;
 import com.e_commerce.eCommerce.service.CustomUserDetail;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -55,6 +54,21 @@ public class AdminOrderController {
                         new ApiResponse<>(
                                 true,
                                 "Pdf Url",
+                                url
+                        )
+                );
+
+    }
+    @PostMapping("/s2/v1/orders/{orderId}/invoice")
+    public ResponseEntity<ApiResponse<String>> generateInvoice(@AuthenticationPrincipal CustomUserDetail userDetail,
+                                                                    @PathVariable String orderId,
+                                                                    HttpServletRequest request) {
+        String url=adminOrderService.generatePdfInvoice(orderId, TenantContext.getTenantId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(
+                        new ApiResponse<>(
+                                true,
+                                url,
                                 url
                         )
                 );
