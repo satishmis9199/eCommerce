@@ -1,6 +1,7 @@
 package com.e_commerce.eCommerce.controller;
 
 import com.e_commerce.eCommerce.CustomAnnotation.RequiresFeature;
+import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.ApiResponse;
 import com.e_commerce.eCommerce.dto.OrderUpdatRequestDTO;
 import com.e_commerce.eCommerce.service.AdminOrderService;
@@ -14,10 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/vendor")
@@ -47,5 +45,22 @@ public class AdminOrderController {
                         )
                 );
     }
+    @GetMapping("/s2/v1/orders/{orderId}/invoice")
+    public ResponseEntity<ApiResponse<String>> getOrderInvoiceAdmin(@AuthenticationPrincipal CustomUserDetail userDetail,
+                                                                        @PathVariable String orderId,
+                                                                        HttpServletRequest request) {
+        String url=adminOrderService.getOrderInvoice(orderId, TenantContext.getTenantId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(
+                        new ApiResponse<>(
+                                true,
+                                "Pdf Url",
+                                url
+                        )
+                );
 
-}
+    }
+    }
+
+
+

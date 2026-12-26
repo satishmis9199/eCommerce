@@ -7619,6 +7619,7 @@ async function loadOrders() {
             status: (order.status || '').toLowerCase(),
             date: formatDate(order.date),
             orderNo: order.orderNo,
+            invoiceGenerated: !!order.invoiceGenerated,
             paymentMethod: order.paymentMethod,
             paymentStatus: order.paymentStatus,
             lastLocation: order.lastLocation || order.currentLocation || '',
@@ -7669,6 +7670,7 @@ function renderAllOrders(list = allOrders) {
             <td>${o.date}</td>
             <td>
                 <button class="action-btn" onclick="viewOrder('${o.id}')"><i class="fa-solid fa-eye"></i> View</button>
+                ${invoiceButtons(o)}
             </td>
         </tr>
     `).join("");
@@ -7678,6 +7680,91 @@ function renderAllOrders(list = allOrders) {
     function filterOrdersFullPage(q) { renderAllOrders(allOrders.filter(matchOrder(q))); }
     function matchOrder(q) { return o => (o.id || '').toLowerCase().includes(q.toLowerCase()) || (o.customer || '').toLowerCase().includes(q.toLowerCase()); }
     function filterOrdersByStatus(s) { renderAllOrders(s === 'all' ? allOrders : allOrders.filter(o => o.status === s)); }
+
+/* ============================================================
+   ORDER INVOICE
+   POST /vendor/s2/v1/orders/{orderNo}/invoice  -> generate
+   GET  /vendor/s2/v1/orders/{orderNo}/invoice  -> view (full link)
+   ============================================================ */
+const invoiceApi = o => `/vendor/s2/v1/orders/${encodeURIComponent(o.orderNo || o.id)}/invoice`;
+
+async function invoiceRequest(o, method) {
+    const res = await fetch(invoiceApi(o), { method, credentials: 'include', headers: { 'Content-Type': 'application/json' } });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) throw new Error(json.message || `Invoice request failed (${res.status}).`);
+    return json;
+}
+
+function invoiceButtons(o) {
+    const off = o.invoiceGenerated || o.status === 'cancelled';
+    return `
+        <button class="action-btn" onclick="generateInvoice('${o.id}', this)" ${off ? 'disabled style="opacity:.45;cursor:not-allowed"' : ''}>
+            <i class="fa-solid fa-file-circle-plus"></i> ${o.invoiceGenerated ? 'Generated' : 'Generate'}</button>
+        <button class="action-btn" onclick="viewInvoice('${o.id}', this)">
+            <i class="fa-solid fa-file-invoice"></i> Invoice</button>`;
+}
+
+async function generateInvoice(id, btn) {
+    const o = allOrders.find(x => String(x.id) === String(id));
+    if (!o) return showToast('error', 'Invoice', 'Order not found.');
+    btn.disabled = true;
+    try {
+        const json = await invoiceRequest(o, 'POST');
+        o.invoiceGenerated = true;
+        btn.innerHTML = '<i class="fa-solid fa-file-circle-check"></i> Generated';
+        showToast('success', 'Invoice', json.message || 'Invoice generated.');
+    } catch (e) {
+        console.error(e);
+        btn.disabled = false;
+        showToast('error', 'Invoice', e.message);
+    }
+}
+
+function closeInvoicePopup() {
+    document.getElementById('invoicePopup')?.remove();
+}
+
+function openInvoicePopup(link) {
+    closeInvoicePopup();
+    const box = document.createElement('div');
+    box.id = 'invoicePopup';
+    box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML = `
+        <div role="dialog" aria-modal="true" aria-label="Invoice" style="background:#fff;color:#111;width:min(820px,100%);height:85vh;border-radius:12px;overflow:hidden;display:flex;flex-direction:column">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #ddd">
+                <b>Invoice</b>
+                <span>
+                    <a target="_blank" rel="noopener" style="margin-right:16px;color:#2563eb">New tab / Download</a>
+                    <button type="button" aria-label="Close" style="border:0;background:none;color:#111;font-size:22px;cursor:pointer">&times;</button>
+                </span>
+            </div>
+            <iframe title="Invoice" style="flex:1;border:0;width:100%"></iframe>
+        </div>`;
+    box.querySelector('a').href = link;
+    box.querySelector('iframe').src = link;
+    box.querySelector('button').onclick = closeInvoicePopup;
+    box.onclick = e => { if (e.target === box) closeInvoicePopup(); };
+    document.body.appendChild(box);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeInvoicePopup(); });
+
+async function viewInvoice(id, btn) {
+    const o = allOrders.find(x => String(x.id) === String(id));
+    if (!o) return showToast('error', 'Invoice', 'Order not found.');
+    btn.disabled = true;
+    try {
+        const { data } = await invoiceRequest(o, 'GET');
+        const link = typeof data === 'string' ? data : data?.invoiceUrl ?? data?.pdfUrl ?? data?.url;
+        if (!/^https?:\/\//i.test(link || '')) throw new Error('Backend se invoice ka full link nahi mila.');
+        openInvoicePopup(link);
+    } catch (e) {
+        console.error(e);
+        showToast('error', 'Invoice', e.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
 
 let currentOrderId = null;
 

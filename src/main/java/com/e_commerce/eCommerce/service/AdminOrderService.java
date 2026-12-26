@@ -8,10 +8,7 @@ import com.e_commerce.eCommerce.event.OrderDeliveredEvent;
 import com.e_commerce.eCommerce.exception.OrderNotFoundException;
 import com.e_commerce.eCommerce.exception.VendorRequestException;
 import com.e_commerce.eCommerce.exception.vendorNotFoundException;
-import com.e_commerce.eCommerce.repository.OrderRepository;
-import com.e_commerce.eCommerce.repository.OrderTrackingrepository;
-import com.e_commerce.eCommerce.repository.UserRepos;
-import com.e_commerce.eCommerce.repository.VendorRepository;
+import com.e_commerce.eCommerce.repository.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
@@ -22,16 +19,18 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 @Slf4j
 @AllArgsConstructor
 public class AdminOrderService {
-    private final OrderService orderService;
+
     private VendorRepository vendorRepository;
     private OrderRepository orderRepository;
     private OrderTrackingrepository orderTrackingrepository;
-    private final PdfInvoiceService pdfInvoiceServicel;
+    private final InvoiceRepository invoiceRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final CartsService cartsService;
     private final UserRepos userRepos;
@@ -92,7 +91,37 @@ public class AdminOrderService {
                     )
             );
         }
+        
         return "Order status updated successfully.";
     }
+    public String getOrderInvoice(String orderId, String tenantid) {
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException("OrderId Cannot be null");
+        }
 
+        Map<String, Object> invoiceDetails = invoiceRepository.findOrderInvoice(orderId, tenantid);
+        if (invoiceDetails == null || invoiceDetails.isEmpty()) {
+            throw new OrderNotFoundException("Please Generate a Invoice");
+        }
+        Object statusObj = invoiceDetails.get("Status");
+        if (statusObj == null) {
+            throw new IllegalStateException("Invoice status not found");
+        }
+        String invoiceStatus = statusObj.toString();
+
+        if (invoiceStatus.equalsIgnoreCase(InvoiceStatus.FAILED.name())) {
+            throw new RuntimeException("Please Generate a Invoice");
+        }
+
+        if (invoiceStatus.equalsIgnoreCase(InvoiceStatus.GENERATING.name())) {
+            throw new RuntimeException("Please try again after someTime");
+        }
+
+        Object urlObj = invoiceDetails.get("url");
+        if (urlObj == null || urlObj.toString().isBlank()) {
+            throw new RuntimeException("Please Generate Again");
+        }
+
+        return urlObj.toString();
+    }
 }

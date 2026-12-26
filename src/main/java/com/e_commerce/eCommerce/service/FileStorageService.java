@@ -4,6 +4,7 @@ import com.e_commerce.eCommerce.config.R2Properties;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -19,6 +20,8 @@ import java.util.UUID;
 public class FileStorageService {
 
     private final S3Client s3Client;
+    @Value("${spring.profiles.active}")
+    private String activeProfile;
     private final R2Properties properties;
     private static final Logger logger = LoggerFactory.getLogger(FileStorageService.class);
 
@@ -79,6 +82,9 @@ public class FileStorageService {
                          String fileName,
                          String contentType,
                          String folder) {
+        if(activeProfile.equalsIgnoreCase("dev")){
+            return "/test";
+        }
 
         String objectKey = folder + "/" + fileName;
 

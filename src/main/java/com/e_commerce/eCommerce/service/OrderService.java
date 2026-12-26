@@ -1,6 +1,5 @@
 package com.e_commerce.eCommerce.service;
 
-import com.e_commerce.eCommerce.CustomAnnotation.RequiresFeature;
 import com.e_commerce.eCommerce.config.R2Properties;
 import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.constants.GlobalConstants;
@@ -8,14 +7,12 @@ import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.dto.request.UpdatePaymentDTO;
 import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.exception.OrderNotFoundException;
-import com.e_commerce.eCommerce.exception.TokenExpiredException;
 import com.e_commerce.eCommerce.repository.*;
 import com.e_commerce.eCommerce.util.Base64Util;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -33,6 +30,8 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final VendorRepository vendorRepository;
     private final R2Properties r2Properties;
+    private final PdfInvoiceAsyncService pdfInvoiceAsyncService;
+    private final InvoiceRepository invoiceRepository;
     private final OrderTrackingrepository orderTrackingrepository;
     private final ReturnTrackingRepository returnTrackingRepository;
 
@@ -471,5 +470,52 @@ log.error("Order No is "+updatePaymentDTO.getOrderNo());
         }
         String orderid=Base64Util.decode(token);
         return  orderid;
+    }
+
+    @Transactional
+    public String retriveInvoicePdf(String orderIds, User user) {
+        String tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new RuntimeException("Invalid tenant");
+        }
+        if (user == null) {
+            throw new RuntimeException("Please Login first...");
+        }
+        Vendor vendor = vendorRepository.findByTenantId(tenantId)
+                .orElseThrow(() -> new RuntimeException("No vendor found"));
+
+        Order order = orderRepository.findByOrderNumberAndTenantIdAndVendorIdAndUserId(
+                orderIds,
+                tenantId,
+                vendor.getId(),
+                user.getId()
+        );
+        if (order == null) {
+            throw new RuntimeException("Order does not exist");
+        }
+        Long orderId = order.getId();
+        Optional<Invoice> existingInvoice = invoiceRepository.findByOrderId(orderId);
+
+        if (order.getOrderStatus() != OrderStatus.DELIVERED) {
+            throw new RuntimeException("Invoice can be downloaded only after the order is delivered.");
+        }
+
+        if (existingInvoice.isEmpty()) {
+            log.info("Thread 1 {}", Thread.currentThread().getName());
+            pdfInvoiceAsyncService.generateInvoicePdfs(orderIds, user, tenantId);
+            throw new RuntimeException ("Invoice generation has been started. Please try again after some time.");
+        }
+
+        Invoice invoice = existingInvoice.get();
+        if (invoice.getStatus() == InvoiceStatus.GENERATING
+                && invoice.getGeneratedAt().isBefore(LocalDateTime.now().minusMinutes(5))) {
+            invoice.setStatus(InvoiceStatus.FAILED);
+            invoiceRepository.save(invoice);
+
+            pdfInvoiceAsyncService.generateInvoicePdfs(orderIds, user, tenantId);
+            throw new RuntimeException("Please try in 2 minutes");
+        }
+
+        return existingInvoice.get().getPdfUrl();
     }
 }

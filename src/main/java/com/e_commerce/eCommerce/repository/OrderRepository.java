@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -108,5 +109,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Long pendingOrders(
             @Param("tenantId") String tenantId
     );
+    @Query("""
+            SELECT o.orderNumber as OrderNumber,o.userId as UserId,o.tenantId as TenantId
+            FROM Order o where o.id =:orderId and o.tenantId =:tenantid
+            """)
+
+    Map<String, Object> findOrderDetails(@Param("orderId") String orderId, @Param("tenantid") String tenantid);
 }
 

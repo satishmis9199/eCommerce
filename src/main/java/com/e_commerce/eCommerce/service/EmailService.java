@@ -45,11 +45,17 @@ public class EmailService {
     private static final String INACTIVE_REMAINDER = "email/special-offer-reminder";
     private static final String SPECIAL_OFFER_DISCOUNT_CODE = "WELCOME15";
     private static final int SPECIAL_OFFER_DISCOUNT_PERCENTAGE = 15;
+    @Value("${spring.profiles.active}")
+    private String activeProfile;
 
 
     public void sendEmail(EmailRequestDto request, VendorEmailConfigurationDto vendorEmailConfigurationDto) {
 
         try {
+            if(activeProfile.equalsIgnoreCase("dev")){
+                log.info("Email is Not Trgiggere in en {}",activeProfile);
+                return;
+            }
             JavaMailSenderImpl mailSender1 = new JavaMailSenderImpl();
             Properties properties = new Properties();
             properties.put("mail.smtp.auth", vendorEmailConfigurationDto.getSmtpAuth());

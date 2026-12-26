@@ -1,7 +1,6 @@
 package com.e_commerce.eCommerce.service;
 
 import com.e_commerce.eCommerce.config.R2Properties;
-import com.e_commerce.eCommerce.config.TenantContext;
 import com.e_commerce.eCommerce.dto.*;
 import com.e_commerce.eCommerce.entity.*;
 import com.e_commerce.eCommerce.exception.OrderNotFoundException;
@@ -27,7 +26,7 @@ import java.util.*;
 @Service
 @AllArgsConstructor
 @Slf4j
-public class PdfInvoiceService {
+public class PdfInvoiceAsyncService {
 
     private final TemplateEngine templateEngine;
     private final OrderRepository orderRepository;
@@ -57,6 +56,7 @@ public class PdfInvoiceService {
     @Async
     @Transactional
     public void generateInvoicePdfs(String orderIds, User user, String tenantIds) {
+        log.info("Thread 2 {}", Thread.currentThread().getName());
         String tenantId = tenantIds;
         if (tenantId == null) {
             throw new RuntimeException("Invalid tenant");
@@ -315,51 +315,4 @@ public class PdfInvoiceService {
         }
     }
 
-    public String generateInvoicePdf(String orderIds, User user) {
-        String tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            throw new RuntimeException("Invalid tenant");
-        }
-        if (user == null) {
-            throw new RuntimeException("Please Login first...");
-        }
-        Vendor vendor = vendorRepository.findByTenantId(tenantId)
-                .orElseThrow(() -> new RuntimeException("No vendor found"));
-
-        Order order = orderRepository.findByOrderNumberAndTenantIdAndVendorIdAndUserId(
-                orderIds,
-                tenantId,
-                vendor.getId(),
-                user.getId()
-        );
-
-        if (order == null) {
-            throw new RuntimeException("Order does not exist");
-        }
-        Long orderId = order.getId();
-        Optional<Invoice> existingInvoice = invoiceRepository.findByOrderId(orderId);
-
-        if (order.getOrderStatus() != OrderStatus.DELIVERED) {
-            throw new RuntimeException("Invoice can be downloaded only after the order is delivered.");
-        }
-
-        if (existingInvoice.isEmpty()) {
-            log.error("existingInvoice.isEmpty()");
-            generateInvoicePdfs(orderIds, user, tenantId);
-            return ("Invoice is not generated yet. Please try again after some time.");
-        }
-
-        Invoice invoice = existingInvoice.get();
-        if (invoice.getStatus() == InvoiceStatus.GENERATING
-                && invoice.getGeneratedAt().isBefore(LocalDateTime.now().minusMinutes(5))) {
-            invoice.setStatus(InvoiceStatus.FAILED);
-            invoiceRepository.save(invoice);
-
-            generateInvoicePdfs(orderIds, user, tenantId);
-
-            throw new RuntimeException("Please try in 2 minutes");
-        }
-
-        return existingInvoice.get().getPdfUrl();
-    }
 }

@@ -1,7 +1,7 @@
 package com.e_commerce.eCommerce.event;
 
 import com.e_commerce.eCommerce.ServiceImplementataion.ReportAudit;
-import com.e_commerce.eCommerce.service.PdfInvoiceService;
+import com.e_commerce.eCommerce.service.PdfInvoiceAsyncService;
 import com.e_commerce.eCommerce.service.ProductSalesAsyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +14,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Slf4j
 public class InvoiceEventListener {
 
-    private final PdfInvoiceService pdfInvoiceService;
+    private final PdfInvoiceAsyncService pdfInvoiceAsyncService;
     private final ProductSalesAsyncService productSalesAsyncService;
     private final ReportAudit reportAudit;
 
@@ -23,7 +23,7 @@ public class InvoiceEventListener {
     )
     public void handleOrderDelivered(
             OrderDeliveredEvent event) {
-        pdfInvoiceService.generateInvoicePdfs(
+        pdfInvoiceAsyncService.generateInvoicePdfs(
                 event.getOrderNumber(),
                 event.getUser(),
                 event.getTenantid()

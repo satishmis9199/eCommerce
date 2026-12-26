@@ -382,7 +382,6 @@ public class CartsService {
                 throw new RuntimeException("Delivery is not available for this pincode.");
             }
         }
-
         Cart cart = cartRepository
                 .findByTenantIdAndVendorIdAndUserIdAndRowState(
                         tenantId,
