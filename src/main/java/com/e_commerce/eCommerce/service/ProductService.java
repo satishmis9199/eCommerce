@@ -42,6 +42,7 @@ public class ProductService {
     private final ProductReviewRepository productReviewRepository;
     private final BrandService brandService;
     private final BrandRepository brandRepository;
+    private final InvoiceRepository invoiceRepository;
 
     private final R2Properties r2Properties;
 
@@ -446,6 +447,11 @@ public class ProductService {
         }
         HashMap<Long, HashMap<Long, String>> customerDetail = getAllCustomerWithOrder(tenantId);
         List<Order> orderList = orderRepository.findAllByTenantIdAndReturnStatusOrderByCreatedAtDesc(tenantId, ReturnStatus.NONE);
+        Set<Long> orderids=new HashSet<>();
+        for(Order order:orderList){
+            orderids.add(order.getId());
+        }
+        HashMap<Long,Boolean> invoiceGeration=findOrderInvoiceStatus(tenantId,orderids);
         List<OrderResponseDto> orderResponseDto = new ArrayList<>();
         for (Order order : orderList) {
             String customerName = "";
@@ -455,6 +461,7 @@ public class ProductService {
                     customerName = userDetail.getOrDefault(order.getUserId(), "N/A");
                 }
             }
+
             OrderResponseDto orderResponseDto1 = new OrderResponseDto();
             List<OrderItemDTo> orderItemsDto = new ArrayList<>();
             orderResponseDto1.setOrderNo(order.getId());
@@ -465,6 +472,15 @@ public class ProductService {
             orderResponseDto1.setTotal(order.getTotal());
             orderResponseDto1.setPaymentMethod(order.getPaymentMethod());
             orderResponseDto1.setPaymentStatus(order.getPaymentStatus());
+            Boolean isGenerated = invoiceGeration != null
+                    ? invoiceGeration.get(order.getId())
+                    : null;
+
+            if (Boolean.TRUE.equals(isGenerated)) {
+                orderResponseDto1.setInvoiceGenerated(true);
+            } else {
+                orderResponseDto1.setInvoiceGenerated(false);
+            }
             List<OrderItem> orderItems = orderItemRepository.findAllByOrderIdAndTenantId(order.getId(), tenantId);
             for (OrderItem orderItem : orderItems) {
                 OrderItemDTo orderItemDTo = new OrderItemDTo();
@@ -495,6 +511,28 @@ public class ProductService {
         }
         return orderResponseDto;
 
+    }
+
+    private HashMap<Long, Boolean> findOrderInvoiceStatus(String tenantId, Set<Long> orderids) {
+        if(tenantId==null || tenantId.isBlank()){
+            throw new TenantNoFoundException("Tenant Id is Null");
+        }
+        if(orderids==null || orderids.isEmpty()){
+            return null;
+        }
+        HashMap<Long, Boolean> statusMap = new HashMap<>();
+
+        List<Object[]> results = invoiceRepository.findInvoiceGenrationstatus(
+                tenantId, orderids, InvoiceStatus.GENERATED
+        );
+
+        for (Object[] row : results) {
+            statusMap.put(
+                    (Long) row[0],
+                    (Boolean) row[1]
+            );
+        }
+        return statusMap;
     }
 
     private HashMap<Long, HashMap<Long, String>> getAllCustomerWithOrder(String tenantId) {

@@ -166,10 +166,31 @@ public class AdminOrderService {
             return "Invoice Generating has Been Started";
         }
         Object invoiceStatus=invoiceDetails.get("Status");
-        if(invoiceStatus.toString().equalsIgnoreCase(String.valueOf(InvoiceStatus.GENERATING))){
-            throw new RuntimeException(
-                    "Invoice is Generating..Please wait"
+
+
+        Object invoiceGeneratedAt = invoiceDetails.get("invoiceGeneratedAt");
+        Object invid=invoiceDetails.get("invoiceId");
+        Long id=(Long) invid;
+
+        if (invoiceGeneratedAt == null) {
+            throw new OrderNotFoundException("Invoice generated time not found");
+        }
+
+        LocalDateTime generatedAt = (LocalDateTime) invoiceGeneratedAt;
+
+
+        if(invoiceStatus.toString().equalsIgnoreCase(String.valueOf(InvoiceStatus.GENERATING)) && generatedAt.isBefore(LocalDateTime.now().minusMinutes(10))){
+            Invoice invoice=invoiceRepository.findByIdAndTenantId(id,tenantId);
+           invoice.setStatus(InvoiceStatus.FAILED);
+           invoice.setUpdatedAt(LocalDateTime.now());
+            eventPublisher.publishEvent(
+                    new OrderDeliveredEvent(
+                            orderNumber.toString(),
+                            user,
+                            tenantId
+                    )
             );
+            return "Invoice Regeneration Started SuccessFully";
 
         }else if(invoiceStatus.toString().equalsIgnoreCase(String.valueOf(InvoiceStatus.GENERATED))){
             throw new RuntimeException(
